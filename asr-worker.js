@@ -18,24 +18,28 @@ const MODELS = {
 };
 const DTYPE = { encoder_model: 'q8', decoder_model_merged: 'q8' }; // نسخة int8 المضغوطة: أصغر وأسرع
 
-let asr = null, current = null, loading = null;
+let asr = null, current = null, loading = null, curDev = 'wasm';
+// WebGPU تجريبي: بيستخدم نفس ملفات النموذج (من غير تنزيل زيادة)، ولو فشل بنرجع لـ WASM تلقائياً
+async function gpuOK() { try { return !!(self.navigator && navigator.gpu && await navigator.gpu.requestAdapter()); } catch (e) { return false; } }
 
-async function load(model) {
-  if (asr && current === model) return asr;
-  if (loading && loading.model === model) return loading.p;
+async function load(model, device) {
+  device = device === 'webgpu' ? 'webgpu' : 'wasm';
+  if (asr && current === model && curDev === device) return asr;
+  if (loading && loading.model === model && loading.device === device) return loading.p;
+  if (device === 'webgpu' && !(await gpuOK())) throw new Error('nogpu');
   if (asr) { try { await asr.dispose(); } catch (e) {} asr = null; current = null; }
   const p = pipeline('automatic-speech-recognition', MODELS[model], {
     dtype: DTYPE,
-    device: 'wasm',
+    device,
     progress_callback: d => {
       if (d && (d.status === 'progress' || d.status === 'done' || d.status === 'initiate')) {
         postMessage({ type: 'progress', status: d.status, file: d.file, loaded: d.loaded || 0, total: d.total || 0 });
       }
     }
   });
-  loading = { model, p };
+  loading = { model, device, p };
   try {
-    asr = await p; current = model; return asr;
+    asr = await p; current = model; curDev = device; return asr;
   } finally { loading = null; }
 }
 
@@ -44,10 +48,12 @@ self.onmessage = async e => {
   try {
     if (m.type === 'load') {
       const t = performance.now();
-      await load(m.model);
-      postMessage({ type: 'ready', id: m.id, model: m.model, ms: Math.round(performance.now() - t) });
+      let dev = m.device || 'wasm';
+      try { await load(m.model, dev); } catch (x) { if (dev !== 'webgpu') throw x; dev = 'wasm'; await load(m.model, dev); }
+      postMessage({ type: 'ready', id: m.id, model: m.model, device: dev, ms: Math.round(performance.now() - t) });
     } else if (m.type === 'run') {
-      const a = await load(m.model);
+      let a;
+      try { a = await load(m.model, m.device); } catch (x) { if (m.device !== 'webgpu') throw x; a = await load(m.model, 'wasm'); }
       const t = performance.now();
       const r = await a(m.audio, {
         language: 'arabic',
@@ -56,7 +62,7 @@ self.onmessage = async e => {
         stride_length_s: 5,
         max_new_tokens: 160
       });
-      postMessage({ type: 'result', id: m.id, text: String((r && r.text) || '').trim(), ms: Math.round(performance.now() - t) });
+      postMessage({ type: 'result', id: m.id, text: String((r && r.text) || '').trim(), device: curDev, ms: Math.round(performance.now() - t) });
     } else if (m.type === 'unload') {
       if (asr) { try { await asr.dispose(); } catch (x) {} }
       asr = null; current = null;

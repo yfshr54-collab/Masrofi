@@ -69,8 +69,17 @@
     };
     return W;
   }
+  // WebGPU (تجريبي): لو متفعّل بنطلبه، والـ worker بيرجع لـ WASM لوحده لو ما نفعش
+  const GPUKEY = 'masrofi_gpu';
+  const gpuPref = () => { try { return localStorage.getItem(GPUKEY) === '1'; } catch (e) { return false; } };
+  const GPU = { last: '', ms: 0 };
   function call(msg, transfer) {
-    return new Promise((res, rej) => { const id = ++seq; pend[id] = { res, rej }; worker().postMessage(Object.assign({ id }, msg), transfer || []); });
+    if ((msg.type === 'load' || msg.type === 'run') && gpuPref()) msg = Object.assign({}, msg, { device: 'webgpu' });
+    return new Promise((res, rej) => {
+      const id = ++seq;
+      pend[id] = { res: m => { if (m && m.device) { GPU.last = m.device; if (m.type === 'result') GPU.ms = m.ms; } res(m); }, rej };
+      worker().postMessage(Object.assign({ id }, msg), transfer || []);
+    });
   }
   // بعد دقيقة ونص من غير استخدام بنقفل المحرك عشان نرجّع الذاكرة كلها ونوفّر البطارية
   let idleT = 0;
@@ -168,7 +177,19 @@
       <button type="button" class="btn" style="width:100%;margin-top:10px" data-act="vDl" ${off ? 'disabled' : ''}>⬇️ تنزيل المحرك الصوتي</button>
       ${off ? '<div class="mut" style="margin-top:6px">📴 مفيش نت دلوقتي. التنزيل محتاج نت مرة واحدة بس. لحد ما تنزّله، استخدم «كتابة» أو «يدوي».</div>' : ''}`;
   }
-  window.voiceCard = function () { return `<div class="card"><h3>🎙️ التسجيل الصوتي من غير نت</h3>${setupHtml('more')}</div>`; };
+  function gpuHtml() {
+    if (!('gpu' in navigator)) return '';
+    const on = gpuPref();
+    const st = GPU.last ? `<div class="mut" style="font-size:12.5px;margin-top:4px">آخر تشغيل كان على: <b>${GPU.last === 'webgpu' ? 'كارت الشاشة (WebGPU)' : 'المعالج (WASM)'}</b>${GPU.ms ? ' • ' + (GPU.ms / 1000).toFixed(1) + ' ثانية' : ''}${on && GPU.last !== 'webgpu' ? ' — WebGPU ما اشتغلش على الموبايل ده فرجعنا للطريقة العادية' : ''}</div>` : '';
+    return `<label class="row" style="gap:8px;align-items:flex-start;margin-top:12px;cursor:pointer"><input type="checkbox" id="vGpu" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"><span>⚡ تسريع بكارت الشاشة (WebGPU) — تجريبي<br><span class="mut" style="font-size:12.5px">ممكن يسرّع التحويل على موبايلات كتير، وعلى غيرها ممكن يبطّأ. لو ما اشتغلش بيرجع للطريقة العادية لوحده. جرّبه وقارن الوقت.</span></span></label>${st}`;
+  }
+  document.addEventListener('change', e => {
+    if (!e.target || e.target.id !== 'vGpu') return;
+    try { localStorage.setItem(GPUKEY, e.target.checked ? '1' : '0'); } catch (x) {}
+    killWorker(); GPU.last = ''; GPU.ms = 0;
+    toast(e.target.checked ? '⚡ هنجرب WebGPU في التسجيل الجاي' : 'رجعنا للطريقة العادية');
+  });
+  window.voiceCard = function () { return `<div class="card"><h3>🎙️ التسجيل الصوتي من غير نت</h3>${setupHtml('more')}${window.voiceReady() ? gpuHtml() : ''}</div>`; };
   document.addEventListener('change', e => { if (e.target && e.target.name === 'vModel') { VS.model = e.target.value; vset({ pickModel: e.target.value }); } });
 
   /* ---------- التسجيل والتحويل ---------- */

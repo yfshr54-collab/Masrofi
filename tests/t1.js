@@ -20,7 +20,7 @@ console.log('bip fired:',await p.evaluate(()=>!!window.__bip));
 console.log('font Amiri loaded:',await p.evaluate(async()=>{await document.fonts.load('20px Amiri','بسم');return document.fonts.check('20px Amiri','بسم')}));
 // زر التثبيت في صفحة المزيد
 await p.click('#wlgo').catch(()=>{});await p.waitForTimeout(400);await p.evaluate(()=>{const d=document.getElementById('dlg');if(d.open)d.close()});
-await p.evaluate(()=>A.tab({id:'more'}));
+await p.evaluate(()=>{A.tab({id:'more'});if(openDD!=='m_التطبيقوالأوفلاين')A.toggleDD({id:'m_التطبيقوالأوفلاين'})});
 await p.waitForSelector('[data-act="installApp"]');
 await p.click('[data-act="installApp"]');
 await p.waitForSelector('#ihClose',{timeout:10000});
