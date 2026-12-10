@@ -73,13 +73,29 @@
   const GPUKEY = 'masrofi_gpu';
   const gpuPref = () => { try { return localStorage.getItem(GPUKEY) === '1'; } catch (e) { return false; } };
   const GPU = { last: '', ms: 0 };
-  function call(msg, transfer) {
-    if ((msg.type === 'load' || msg.type === 'run') && gpuPref()) msg = Object.assign({}, msg, { device: 'webgpu' });
+  function rawCall(msg, transfer) {
     return new Promise((res, rej) => {
       const id = ++seq;
       pend[id] = { res: m => { if (m && m.device) { GPU.last = m.device; if (m.type === 'result') GPU.ms = m.ms; } res(m); }, rej };
       worker().postMessage(Object.assign({ id }, msg), transfer || []);
     });
+  }
+  function call(msg, transfer) {
+    if (!((msg.type === 'load' || msg.type === 'run') && gpuPref())) return rawCall(msg, transfer);
+    // حارس: لو WebGPU علّق أو بطّأ جداً، نقفله ونعيد نفس الطلب بالطريقة العادية
+    const backup = msg.audio ? new Float32Array(msg.audio) : null;
+    const lim = msg.type === 'load' ? 60000 : 45000;
+    let t;
+    const guard = new Promise((_, rej) => { t = setTimeout(() => rej(new Error('gpu-timeout')), lim); });
+    return Promise.race([rawCall(Object.assign({}, msg, { device: 'webgpu' }), transfer), guard])
+      .then(r => { clearTimeout(t); return r; }, e => {
+        clearTimeout(t);
+        if (!e || e.message !== 'gpu-timeout') throw e;
+        try { localStorage.setItem(GPUKEY, '0'); } catch (x) {}
+        killWorker(); GPU.last = 'wasm'; GPU.off = true;
+        toast('⚡ WebGPU كان بطيء على الموبايل ده، فقفلناه ورجعنا للطريقة العادية');
+        return rawCall(backup ? Object.assign({}, msg, { audio: backup }) : msg, []);
+      });
   }
   // بعد دقيقة ونص من غير استخدام بنقفل المحرك عشان نرجّع الذاكرة كلها ونوفّر البطارية
   let idleT = 0;
@@ -180,7 +196,7 @@
   function gpuHtml() {
     if (!('gpu' in navigator)) return '';
     const on = gpuPref();
-    const st = GPU.last ? `<div class="mut" style="font-size:12.5px;margin-top:4px">آخر تشغيل كان على: <b>${GPU.last === 'webgpu' ? 'كارت الشاشة (WebGPU)' : 'المعالج (WASM)'}</b>${GPU.ms ? ' • ' + (GPU.ms / 1000).toFixed(1) + ' ثانية' : ''}${on && GPU.last !== 'webgpu' ? ' — WebGPU ما اشتغلش على الموبايل ده فرجعنا للطريقة العادية' : ''}</div>` : '';
+    const st = GPU.last ? `<div class="mut" style="font-size:12.5px;margin-top:4px">آخر تشغيل كان على: <b>${GPU.last === 'webgpu' ? 'كارت الشاشة (WebGPU)' : 'المعالج (WASM)'}</b>${GPU.ms ? ' • ' + (GPU.ms / 1000).toFixed(1) + ' ثانية' : ''}${(on || GPU.off) && GPU.last !== 'webgpu' ? ' — WebGPU ما اشتغلش كويس على الموبايل ده فرجعنا للطريقة العادية' : ''}</div>` : '';
     return `<label class="row" style="gap:8px;align-items:flex-start;margin-top:12px;cursor:pointer"><input type="checkbox" id="vGpu" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"><span>⚡ تسريع بكارت الشاشة (WebGPU) — تجريبي<br><span class="mut" style="font-size:12.5px">ممكن يسرّع التحويل على موبايلات كتير، وعلى غيرها ممكن يبطّأ. لو ما اشتغلش بيرجع للطريقة العادية لوحده. جرّبه وقارن الوقت.</span></span></label>${st}`;
   }
   document.addEventListener('change', e => {
