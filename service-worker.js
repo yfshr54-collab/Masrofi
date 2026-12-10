@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.3.0';
-const NOTES = 'قفل تلقائي بعد عدم الاستخدام، غطا في قائمة التطبيقات المفتوحة، سجل محاولات الفتح الغلط، صفحة «المزيد» متقسمة مجموعات، نسخة كاملة بصور الفواتير، والأرصدة في الرئيسية.';
+const VERSION = 'v2.3.1';
+const NOTES = 'زرار الرجوع في الموبايل بقى يقفل الحاجة المفتوحة ويرجّعك خطوة بدل ما يخرج من التطبيق.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -24,6 +24,7 @@ const CORE_FILES = [
   './voice-offline.js',
   './extras.js',
   './features.js',
+  './back.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',
