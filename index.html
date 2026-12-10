@@ -1027,8 +1027,26 @@ function catDrops(){
   const limits=S.cats.map(k=>`<div class="item"><span>${k.icon} ${esc(k.name)}</span><span class="row"><span class="mut">${k.limit?money(k.limit):'بدون حد'}</span><button class="btn sec sm" data-act="editCat" data-id="${k.id}">تعديل</button></span></div>`).join('');
   return drop('types','🗂️ أنواع المصاريف',types)+drop('limits','🚦 حدود المصروفات',limits);
 }
+// صفحة "المزيد": كل قسم بيبقى قائمة منسدلة (واحدة مفتوحة في المرة)، بنفس شكل «أنواع المصاريف»
 function viewMore(){
   if(calcPage)return viewCalc();
+  const t=document.createElement('template');t.innerHTML=viewMoreCards();
+  const items=[],head=[];
+  t.content.childNodes.forEach(n=>{
+    if(n.nodeType!==1)return;
+    if(!n.classList.contains('card')){head.push(n.outerHTML);return}
+    const accs=n.querySelectorAll(':scope > .acc');
+    if(accs.length){accs.forEach(a=>items.push(a.outerHTML));return} // أنواع المصاريف والحدود: هي أصلاً منسدلة
+    const h=n.querySelector('h3');if(!h){items.push(n.innerHTML);return}
+    const title=h.innerHTML,id='m_'+h.textContent.replace(/[^؀-ۿA-Za-z0-9]+/g,'').slice(0,24);
+    const row=h.parentElement!==n&&h.parentElement.classList.contains('row')?h.parentElement:null;
+    h.remove();if(row&&!row.children.length)row.remove();
+    const open=openDD===id;
+    items.push(`<div class="acc${open?' open':''}"><button type="button" class="acc-h" data-act="toggleDD" data-id="${id}" aria-expanded="${open}"><span class="acc-n">${title}</span><span class="acc-a" aria-hidden="true">▾</span></button>${open?`<div class="acc-b">${n.innerHTML}</div>`:''}</div>`);
+  });
+  return head.join('')+`<div class="card" style="padding-top:2px;padding-bottom:2px">${items.join('')}</div>`;
+}
+function viewMoreCards(){
   const pwa=isStandalone()?'<div class="mut">✅ التطبيق متثبّت وبيشتغل أوفلاين.</div>':/iphone|ipad|ipod/i.test(navigator.userAgent)?'<div class="mut">على iPhone: دوس زرار المشاركة ثم "إضافة إلى الشاشة الرئيسية".</div>':'<button class="btn" data-act="installApp">📲 تثبيت التطبيق على الموبايل</button><div class="mut" style="margin-top:6px">'+(deferredPrompt?'✅ جاهز للتثبيت كتطبيق مستقل.':'لو المتصفح ما عرضش نافذة التثبيت، الزرار هيشرحلك السبب والطريقة البديلة.')+'</div>';
   return`<h2>☰ المزيد</h2>
   <div class="card"><div class="row between"><h3 style="margin:0">👤 حسابك</h3><button class="btn sm" data-act="editProfile">تعديل الاسم والصورة</button></div></div>
