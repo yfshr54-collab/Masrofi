@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.3.1';
-const NOTES = 'زرار الرجوع في الموبايل بقى يقفل الحاجة المفتوحة ويرجّعك خطوة بدل ما يخرج من التطبيق.';
+const VERSION = 'v2.3.2';
+const NOTES = 'التطبيق بقى يدوّر على التحديثات لوحده مع كل فتح، ويحط علامة على «المزيد». وزرار الرجوع بيقفل الحاجة المفتوحة.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه

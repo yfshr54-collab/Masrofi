@@ -51,6 +51,7 @@
       if (!dot && has) has.remove();
     });
   }
+  window.paintChrome = paintChrome;
   const origRender = window.render;
   window.render = function () { const r = origRender.apply(this, arguments); try { paintChrome(); } catch (e) {} return r; };
 

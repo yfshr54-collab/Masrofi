@@ -240,7 +240,7 @@
       paintUpd();
     }
   }
-  // تنبيه بس (نقطة حمرا على «المزيد»): فحص هادي كل 6 ساعات بالكتير — عمره ما بيحدّث لوحده
+  // تنبيه بس (نقطة حمرا على «المزيد»): بيدوّر لوحده مع كل فتح ورجوع للتطبيق — عمره ما بيحدّث لوحده
   const BADGEKEY = 'masrofi_updbadge';
   const badgeGet = () => { try { return JSON.parse(localStorage.getItem(BADGEKEY) || '{}'); } catch (e) { return {}; } };
   const badgeSet = o => { try { localStorage.setItem(BADGEKEY, JSON.stringify(o)); } catch (e) {} };
@@ -248,7 +248,7 @@
   async function silentCheck() {
     if (!swOK() || !navigator.onLine) return;
     const b = badgeGet();
-    if (Date.now() - (b.at || 0) < 6 * 3600e3) return;
+    if (Date.now() - (b.at || 0) < 60e3) return; // مش أكتر من مرة في الدقيقة
     try {
       const res = await fetch('service-worker.js?check=' + Date.now(), { cache: 'no-store' });
       if (!res.ok) return;
@@ -256,10 +256,15 @@
       if (!v) return;
       badgeSet({ at: Date.now(), remote: v });
       await currentVersion();
-      if (v !== UPD.current) { UPD.remote = v; UPD.notes = n; render(); }
+      if (v !== UPD.current) { UPD.remote = v; UPD.notes = n; }
+      // نرسم العلامة بس من غير ما نعيد رسم الصفحة، عشان اللي المستخدم بيكتبه ما يتمسحش
+      if (tab === 'more') render(); else if (window.paintChrome) window.paintChrome();
     } catch (e) {}
   }
-  setTimeout(silentCheck, 5000);
+  setTimeout(silentCheck, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) silentCheck(); });
+  window.addEventListener('online', () => silentCheck());
+  setInterval(() => { if (!document.hidden) silentCheck(); }, 15 * 60e3);
   try { const u = localStorage.getItem('masrofi_updated'); if (u) { localStorage.removeItem('masrofi_updated'); setTimeout(() => toast('✅ اتحدّث التطبيق لـ ' + u), 800); } } catch (e) {}
 
   window.updateCard = function () {
