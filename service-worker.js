@@ -23,6 +23,7 @@ const CORE_FILES = [
   './manifest.json',
   './voice-offline.js',
   './extras.js',
+  './features.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',

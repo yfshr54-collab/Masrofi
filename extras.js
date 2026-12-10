@@ -81,6 +81,21 @@
       if (pinOpen) paintPin(auto && e && e.name === 'NotAllowedError' ? 'دوس «افتح بالبصمة» أو اكتب الـ PIN' : '⚠️ ' + bioErr(e) + ' — جرّب تاني أو اكتب الـ PIN');
     } finally { bioBusy = false; bioDoneAt = Date.now(); }
   }
+  // العمليات الحساسة (تصدير/مسح/استيراد…): بصمة الأول، ولو ما نفعتش يتطلب الـ PIN
+  const SENSKEY = 'masrofi_bio_sens';
+  const sensOn = () => { try { return localStorage.getItem(SENSKEY) !== '0'; } catch (e) { return true; } };
+  async function bioGuard(fn) {
+    if (!bioOn() || !sensOn()) return fn();
+    if (bioBusy) return;
+    bioBusy = true;
+    let ok = false, err = null;
+    try { await bioCheck(bioCfg()); ok = true; } catch (e) { err = e; }
+    bioBusy = false; bioDoneAt = Date.now();
+    if (ok) return fn();
+    toast('⚠️ ' + bioErr(err) + ' — اكتب الـ PIN بدلها');
+    verifyPin(fn);
+  }
+  window.bioGuard = bioGuard;
   const origPaint = window.paintPin, origShow = window.showPin;
   window.paintPin = function (msg) {
     origPaint(msg);
@@ -130,7 +145,9 @@
     let body;
     if (bioAvail === false) body = '<div class="mut">الموبايل أو المتصفح ده ما بيدعمش الفتح بالبصمة. اتأكد إنك مسجّل بصمة في إعدادات الموبايل وإنك فاتح التطبيق من Chrome.</div>';
     else if (!pinCfg()) body = '<div class="mut">فعّل «قفل التطبيق بـ PIN» الأول، وبعدها تقدر تفتح بالبصمة. الـ PIN بيفضل بديل لو البصمة ما اشتغلتش.</div>';
-    else if (bioOn()) body = '<div class="mut" style="margin-bottom:8px">✅ مفعّل. التطبيق بيطلب بصمتك لما يتقفل، والـ PIN متاح كبديل.</div><button class="btn bad" data-act="bioOff">إلغاء الفتح بالبصمة</button>';
+    else if (bioOn()) body = `<div class="mut" style="margin-bottom:8px">✅ مفعّل. التطبيق بيطلب بصمتك لما يتقفل، والـ PIN متاح كبديل.</div>
+      <label class="row" style="gap:8px;align-items:flex-start;margin:4px 0 10px;cursor:pointer"><input type="checkbox" id="bioSens" ${sensOn() ? 'checked' : ''} style="width:auto;margin-top:3px"><span>اطلب البصمة كمان قبل العمليات الحساسة<br><span class="mut" style="font-size:12.5px">تصدير ومشاركة النسخة، الاستيراد والاسترجاع، مسح كل البيانات، وإلغاء البصمة.</span></span></label>
+      <button class="btn bad" data-act="bioOff">إلغاء الفتح بالبصمة</button>`;
     else body = `<div class="mut" style="margin-bottom:8px">افتح التطبيق ببصمة صباعك (أو الوش) المسجّلة على الموبايل بدل ما تكتب الـ PIN كل مرة. بيشتغل من غير نت، وبصمتك ما بتخرجش من الموبايل.</div><button class="btn" data-act="bioOn" ${bioAvail === null ? 'disabled' : ''}>🖐️ تفعيل الفتح بالبصمة</button>`;
     return `<div class="card"><h3>🖐️ الفتح بالبصمة</h3>${body}</div>`;
   };
@@ -173,7 +190,7 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const { v, n } = parseSW(await res.text());
       if (!v) throw new Error('مش قادرين نقرا رقم الإصدار');
-      UPD.remote = v; UPD.notes = n;
+      UPD.remote = v; UPD.notes = n; badgeSet({ at: Date.now(), remote: v });
       if (UPD.current && v === UPD.current) { UPD.state = 'none'; paintUpd(); return; }
       UPD.state = 'available'; paintUpd();
       askUpdate();
@@ -221,6 +238,26 @@
       paintUpd();
     }
   }
+  // تنبيه بس (نقطة حمرا على «المزيد»): فحص هادي كل 6 ساعات بالكتير — عمره ما بيحدّث لوحده
+  const BADGEKEY = 'masrofi_updbadge';
+  const badgeGet = () => { try { return JSON.parse(localStorage.getItem(BADGEKEY) || '{}'); } catch (e) { return {}; } };
+  const badgeSet = o => { try { localStorage.setItem(BADGEKEY, JSON.stringify(o)); } catch (e) {} };
+  window.updBadge = () => { const b = badgeGet(); return !!(b.remote && UPD.current && b.remote !== UPD.current); };
+  async function silentCheck() {
+    if (!swOK() || !navigator.onLine) return;
+    const b = badgeGet();
+    if (Date.now() - (b.at || 0) < 6 * 3600e3) return;
+    try {
+      const res = await fetch('service-worker.js?check=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const { v, n } = parseSW(await res.text());
+      if (!v) return;
+      badgeSet({ at: Date.now(), remote: v });
+      await currentVersion();
+      if (v !== UPD.current) { UPD.remote = v; UPD.notes = n; render(); }
+    } catch (e) {}
+  }
+  setTimeout(silentCheck, 5000);
   try { const u = localStorage.getItem('masrofi_updated'); if (u) { localStorage.removeItem('masrofi_updated'); setTimeout(() => toast('✅ اتحدّث التطبيق لـ ' + u), 800); } } catch (e) {}
 
   window.updateCard = function () {
@@ -236,7 +273,7 @@
       default: body = '';
     }
     const again = ['none', 'offline', 'error'].includes(UPD.state) ? '<button class="btn sec sm" data-act="updCheck" style="margin-top:8px">🔍 دوّر تاني</button>' : '';
-    return `<div class="card"><h3>🔄 التحديث</h3>${cur}${body}${again}<div class="mut" style="margin-top:8px;font-size:12.5px">التطبيق ما بيتحدّثش لوحده. أي تحديث جديد بيستنى موافقتك من هنا.</div></div>`;
+    return `<div class="card"><h3>🔄 التحديث${window.updBadge() ? ' <i class="updot inl" aria-label="في تحديث"></i>' : ''}</h3>${cur}${body}${again}<div class="mut" style="margin-top:8px;font-size:12.5px">التطبيق ما بيتحدّثش لوحده. أي تحديث جديد بيستنى موافقتك من هنا.</div></div>`;
   };
 
   const origToggle = A.toggleDD;
@@ -248,10 +285,18 @@
     updCheck() { UPD.state = 'idle'; checkUpdate(); },
     updAsk() { askUpdate(); },
     bioOn() { bioEnable(); },
-    bioOff() { askC('إلغاء الفتح بالبصمة؟ هيفضل قفل الـ PIN شغال.', () => { try { localStorage.removeItem(BIOKEY); } catch (e) {} toast('اتلغى الفتح بالبصمة'); render(); }, 'إلغاء البصمة'); },
+    bioOff() { bioGuard(() => askC('إلغاء الفتح بالبصمة؟ هيفضل قفل الـ PIN شغال.', () => { try { localStorage.removeItem(BIOKEY); } catch (e) {} toast('اتلغى الفتح بالبصمة'); render(); }, 'إلغاء البصمة')); },
     bioUnlock() { bioUnlock(false); }
   });
 
+  document.addEventListener('change', e => {
+    if (e.target && e.target.id === 'bioSens') {
+      const on = e.target.checked;
+      if (on) { try { localStorage.removeItem(SENSKEY); } catch (x) {} toast('✅ العمليات الحساسة محتاجة بصمة'); return; }
+      e.target.checked = true; // الإيقاف نفسه عملية حساسة
+      bioGuard(() => { try { localStorage.setItem(SENSKEY, '0'); } catch (x) {} toast('اتلغت بصمة العمليات الحساسة'); render(); });
+    }
+  });
   // لو قفل الـ PIN كان ظاهر قبل ما الملف ده يتحمّل (أول فتح للتطبيق): نضيف زرار البصمة ونطلبها
   if (typeof pinOpen !== 'undefined' && pinOpen && bioOn()) { paintPin(''); setTimeout(() => bioUnlock(true), 400); }
 })();

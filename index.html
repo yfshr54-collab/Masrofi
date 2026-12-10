@@ -457,13 +457,17 @@ body.adopen{overflow:hidden}
 #toastu button{background:#fff;color:#111;border:0;border-radius:14px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:32px}
 #toast{z-index:71}
 @media print{.addscr,#toastu{display:none}}
+.mnav .eyebtn{visibility:visible;font-size:13px;margin-inline-start:2px}
+.updot{position:absolute;top:3px;inset-inline-end:3px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:2px solid #fff;font-style:normal}
+.morebtn,#nav button{position:relative}
+.updot.inl{position:static;display:inline-block;vertical-align:middle;border-color:transparent;margin-inline-start:4px}
 </style>
 <link href="fonts/amiri.css" rel="stylesheet">
 </head>
 <body>
 <header><div class="wrap">
   <button class="who" data-act="editProfile" aria-label="تعديل الاسم والصورة"></button><h2 class="ptitle" id="ptitle"></h2>
-  <div class="mnav"><button data-act="prevM" aria-label="الشهر اللي قبله"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><b id="mlabel"></b><button data-act="nextM" aria-label="الشهر اللي بعده"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+  <div class="mnav"><button data-act="prevM" aria-label="الشهر اللي قبله"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><b id="mlabel"></b><button data-act="nextM" aria-label="الشهر اللي بعده"><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="eyebtn" data-act="hideAmt" aria-label="إخفاء المبالغ" title="إخفاء المبالغ"></button></div>
   <div class="clk" data-act="openCal" role="button" tabindex="0" aria-label="فتح التقويم" title="فتح التقويم"><span data-clk="d"></span><span data-clk="h" class="hj"></span><b data-clk="t"></b></div>
   <button class="morebtn" id="morebtn" data-act="tab" data-id="more" aria-expanded="false"><span class="burger"><i></i><i></i><i></i></span><em>المزيد</em></button>
 </div></header>
@@ -494,7 +498,8 @@ const KEY='masrofi_v1';
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>Math.round(+n||0).toLocaleString('en-US');
+let HIDEAMT=(()=>{try{return localStorage.getItem('masrofi_hide')==='1'}catch(e){return false}})(); // وضع إخفاء المبالغ
+const fmt=n=>HIDEAMT?'•••':Math.round(+n||0).toLocaleString('en-US');
 const pad=n=>String(n).padStart(2,'0');
 const sum=(a,k)=>a.reduce((s,x)=>s+(k?x[k]:x),0);
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
@@ -1057,10 +1062,12 @@ function viewMoreCards(){
   <div class="card"><h3>📲 التطبيق والأوفلاين</h3>${pwa}</div>
   ${typeof voiceCard==='function'?voiceCard():''}
   ${typeof updateCard==='function'?updateCard():''}
+  ${typeof walletCard==='function'?walletCard():''}
   <div class="card"><h3>🔐 الأمان</h3>${!hasCrypto()?'<div class="mut">التشفير مش متاح في المتصفح ده (لازم الملف يتفتح في متصفح حديث).</div>':CK?`<div class="mut" style="margin-bottom:8px">✅ بياناتك مشفّرة (AES-256) بكلمة سر. لو نسيتها مفيش طريقة لاسترجاعها.</div><div class="row wrapx"><button class="btn" data-act="lockNow">🔒 قفل الآن</button><button class="btn sec" data-act="changePw">تغيير الكلمة</button><button class="btn bad" data-act="removePw">إلغاء الحماية</button></div>`:`<div class="mut" style="margin-bottom:8px">بياناتك حالياً مش محمية. فعّل كلمة سر وهتتشفّر بياناتك فعلاً، مش مجرد شاشة قفل.</div><button class="btn" data-act="setPw">تفعيل كلمة سر</button>`}</div>
   ${pinCard()}
   <div class="card"><h3>💾 النسخ الاحتياطي</h3><div class="mut" style="margin-bottom:8px" id="syncst">${syncLabel()}</div><div class="mut" style="margin-bottom:8px"> خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.</div><div class="mut" style="margin-bottom:8px"><b>${bakLabel()}</b></div>
-  <div class="row wrapx"><button class="btn" data-act="export">تصدير نسخة (JSON)</button><button class="btn sec" data-act="csv">تصدير المصاريف (CSV)</button><button class="btn sec" data-act="copyBackup">نسخ النسخة كنص</button><button class="btn sec" data-act="import">استيراد نسخة احتياطية</button>${snapTs()?'<button class="btn sec" data-act="undoImport">↩️ رجوع لقبل آخر استيراد</button>':''}</div>${snapTs()?`<div class="mut" style="margin-top:6px">آخر نسخة تلقائية قبل استيراد: ${new Date(snapTs()).toLocaleString('ar-EG-u-nu-latn')}</div>`:''}</div>
+  <div class="row wrapx"><button class="btn" data-act="export">تصدير نسخة (JSON)</button><button class="btn sec" data-act="shareBackup">📤 مشاركة لـ Google Drive</button><button class="btn sec" data-act="csv">تصدير المصاريف (CSV)</button><button class="btn sec" data-act="copyBackup">نسخ النسخة كنص</button><button class="btn sec" data-act="import">استيراد نسخة احتياطية</button>${snapTs()?'<button class="btn sec" data-act="undoImport">↩️ رجوع لقبل آخر استيراد</button>':''}</div>${snapTs()?`<div class="mut" style="margin-top:6px">آخر نسخة تلقائية قبل استيراد: ${new Date(snapTs()).toLocaleString('ar-EG-u-nu-latn')}</div>`:''}</div>
+  ${typeof snapCard==='function'?snapCard():''}
   <div class="card"><h3>🗑️ إعادة ضبط</h3><button class="btn bad" data-act="reset">مسح كل البيانات</button></div>`;
 }
 
@@ -1238,7 +1245,7 @@ function foldCard(id,title,body,o){o=o||{};const open=!!o.force||foldOpen(id,o.d
   return`<div class="card fold ${open?'open':''} ${o.cls||''}" data-fold="${id}"><button type="button" class="fold-h" data-act="fold" data-id="${id}" aria-expanded="${open}"><span class="ft">${title}</span>${o.sum?`<span class="sum">${o.sum}</span>`:''}<span class="chv2" aria-hidden="true">▾</span></button><div class="fold-b" ${open?'':'hidden'}>${body}</div></div>`}
 
 /* ========== أدوات الإدخال السريع ========== */
-const fmt2=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
+const fmt2=n=>HIDEAMT?'•••':(+n||0).toLocaleString('en-US',{maximumFractionDigits:2});
 function normAr(s){return String(s||'').toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))}
 // آلة حاسبة آمنة (من غير eval): 25+30*2 → 85
 function calcVal(t){
@@ -1387,7 +1394,7 @@ function bakCard(){
   if(M!==CURM||syncState==='cloud'||S.expenses.length<5)return'';
   const b=bakInfo(),now=Date.now(),base=b.last||b.first;
   if(!base){try{localStorage.setItem(BAKFIRST,String(now))}catch(e){}return''}
-  if(now-base<(b.last?14:3)*864e5||now<b.snooze)return'';
+  if(now-base<(b.last?7:3)*864e5||now<b.snooze)return'';
   const days=Math.floor((now-base)/864e5);
   return`<div class="call"><b>💾 ${b.last?'آخر نسخة احتياطية من '+days+' يوم':'لسه مأخدتش نسخة احتياطية'}</b><div style="margin-top:2px;opacity:.85">لو مسحت بيانات المتصفح أو غيّرت الموبايل هتخسر بياناتك.</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="export">خد نسخة الآن</button><button class="btn sm sec" data-act="snoozeBak">فكّرني بعد أسبوع</button></div></div>`;
 }
@@ -2866,5 +2873,6 @@ Object.assign(A,{
 </script>
 <script src="voice-offline.js"></script>
 <script src="extras.js"></script>
+<script src="features.js"></script>
 </body>
 </html>
