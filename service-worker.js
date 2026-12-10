@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.3.2';
-const NOTES = 'التطبيق بقى يدوّر على التحديثات لوحده مع كل فتح، ويحط علامة على «المزيد». وزرار الرجوع بيقفل الحاجة المفتوحة.';
+const VERSION = 'v2.4.0';
+const NOTES = 'رئيسية أبسط تختار كروتها، ملخص الشهر كصورة للواتساب، ومشاركة رسالة البنك للتطبيق، والتطبيق بيدوّر على التحديثات لوحده.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -25,6 +25,7 @@ const CORE_FILES = [
   './extras.js',
   './features.js',
   './back.js',
+  './home.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',
@@ -133,6 +134,14 @@ async function handleAsset(request) {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
+  // رسالة البنك من «مشاركة»: بتتقري على الموبايل ومش بتتبعت لأي سيرفر
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    event.respondWith(req.formData().then(f => {
+      const text = ['title', 'text', 'url'].map(k => f.get(k)).filter(Boolean).join('\n').slice(0, 2000);
+      return Response.redirect('./#share=' + encodeURIComponent(text), 303);
+    }));
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // نماذج Hugging Face بتديرها المكتبة في كاشها
