@@ -71,7 +71,7 @@
   }
   // WebGPU (تجريبي): لو متفعّل بنطلبه، والـ worker بيرجع لـ WASM لوحده لو ما نفعش
   const GPUKEY = 'masrofi_gpu';
-  const gpuPref = () => { try { return localStorage.getItem(GPUKEY) === '1'; } catch (e) { return false; } };
+  const gpuPref = () => { try { return localStorage.getItem('masrofi_gpu_lab') === '1' && localStorage.getItem(GPUKEY) === '1'; } catch (e) { return false; } };
   const GPU = { last: '', ms: 0 };
   function rawCall(msg, transfer) {
     return new Promise((res, rej) => {
@@ -195,6 +195,7 @@
   }
   function gpuHtml() {
     if (!('gpu' in navigator)) return '';
+    try { if (localStorage.getItem('masrofi_gpu_lab') !== '1') return ''; } catch (e) { return ''; } // مخفي لحد ما يتجرب على موبايل حقيقي
     const on = gpuPref();
     const st = GPU.last ? `<div class="mut" style="font-size:12.5px;margin-top:4px">آخر تشغيل كان على: <b>${GPU.last === 'webgpu' ? 'كارت الشاشة (WebGPU)' : 'المعالج (WASM)'}</b>${GPU.ms ? ' • ' + (GPU.ms / 1000).toFixed(1) + ' ثانية' : ''}${(on || GPU.off) && GPU.last !== 'webgpu' ? ' — WebGPU ما اشتغلش كويس على الموبايل ده فرجعنا للطريقة العادية' : ''}</div>` : '';
     return `<label class="row" style="gap:8px;align-items:flex-start;margin-top:12px;cursor:pointer"><input type="checkbox" id="vGpu" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"><span>⚡ تسريع بكارت الشاشة (WebGPU) — تجريبي<br><span class="mut" style="font-size:12.5px">ممكن يسرّع التحويل على موبايلات كتير، وعلى غيرها ممكن يبطّأ. لو ما اشتغلش بيرجع للطريقة العادية لوحده. جرّبه وقارن الوقت.</span></span></label>${st}`;
