@@ -147,5 +147,143 @@
     })
   });
 
+  /* =====================================================================
+   * 4) صوت أذكى: التاريخ («امبارح»)، الدخل («قبضت المرتب»)، وتصحيح الكلمات من مفرداتك
+   *    (بيشتغل على الصوت والكتابة. Whisper في المتصفح ما بيقبلش قائمة كلمات مسبقة،
+   *     فالتصحيح بيحصل بعد التحويل بمقارنة كل كلمة بأقرب كلمة من تصنيفاتك وأوصافك.)
+   * ===================================================================== */
+  const NA = w => normAr(w);
+  const YEST = new Set(['امبارح', 'مبارح', 'امبارحه', 'امس', 'الامس', 'البارحه', 'بارح', 'إمبارح'].map(NA));
+  const TODAYW = new Set(['النهارده', 'النهارد', 'انهارده', 'نهارده', 'النهاردة'].map(NA));
+  const INCV = new Set(['قبضت', 'قبضنا', 'استلمت', 'استلمنا', 'جالي', 'جالى', 'نزلي', 'نزل', 'اتحولي', 'وصلني', 'كسبت'].map(NA));
+  const INCN = new Set(['مرتب', 'المرتب', 'مرتبي', 'راتب', 'الراتب', 'راتبي', 'مرتبى', 'راتبى', 'حوافز', 'الحوافز', 'حافز', 'مكافاه', 'المكافاه', 'بونص', 'البونص', 'عموله', 'العموله', 'دخل', 'ارباح', 'الارباح'].map(NA));
+  const shiftDay = off => { const d = new Date(); d.setDate(d.getDate() + off); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+  function pullDate(text) {
+    const t = String(text || '').split(/\s+/).filter(Boolean), out = [];
+    let off = null;
+    const base = w => { const n = NA(w); return n.length > 3 && n[0] === 'و' ? n.slice(1) : n; };
+    for (let i = 0; i < t.length; i++) {
+      const n = base(t[i]), nx = t[i + 1] ? base(t[i + 1]) : '';
+      if (n === 'اول' && YEST.has(nx)) { off = -2; i++; continue; }
+      if (n === 'من' && (nx === 'يومين')) { off = -2; i++; continue; }
+      if (YEST.has(n)) { off = -1; continue; }
+      if (TODAYW.has(n)) { off = 0; continue; }
+      out.push(t[i]);
+    }
+    return { text: out.join(' '), off };
+  }
+  function markIncome(d) {
+    const ws = String(d.note || '').split(/\s+/).filter(Boolean);
+    const hasV = ws.some(w => INCV.has(NA(w))), noun = ws.find(w => INCN.has(NA(w)));
+    if (!hasV && !noun) return d;
+    const rest = ws.filter(w => !INCV.has(NA(w)));
+    let label = rest.join(' ').trim();
+    if (!label) label = 'دخل';
+    else if (noun && rest.length === 1 && /مرتب|راتب/.test(NA(noun))) label = 'المرتب';
+    return Object.assign(d, { kind: 'income', note: label, guess: false });
+  }
+  const origParse = window.parseMulti;
+  window.parseMulti = function (text) {
+    const r = pullDate(text);
+    const ds = origParse(r.text).map(markIncome);
+    if (AD && !AD.edit) { if (r.off !== null) AD.date = shiftDay(r.off); AD.vdate = r.off; }
+    return ds;
+  };
+
+  // تصحيح تقريبي بكلماتك: «مواصلت» → «مواصلات»، «سوبرمركت» → «سوبرماركت»
+  function lev(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (cur[j] < best) best = cur[j]; }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  let VOC = null, VOCN = 0;
+  function vocab() {
+    if (VOC && VOCN === S.expenses.length) return VOC;
+    const m = new Map(), add = w => { const n = NA(w); if (n.length >= 3 && !/\d/.test(n) && !m.has(n)) m.set(n, w); };
+    S.cats.forEach(k => k.name.split(/\s+/).forEach(add));
+    KWM.forEach(x => x[1].forEach(add));
+    PAYKW.forEach(g => g[1].forEach(add));
+    INCV.forEach(add); INCN.forEach(add); YEST.forEach(add); TODAYW.forEach(add);
+    const cnt = new Map();
+    S.expenses.slice(-600).forEach(e => String(e.note || '').split(/\s+/).forEach(w => { const n = NA(w); if (n.length >= 3) cnt.set(n, (cnt.get(n) || 0) + 1); }));
+    cnt.forEach((c, n) => { if (c >= 2) add(n); });
+    VOC = m; VOCN = S.expenses.length; return m;
+  }
+  const SKIP = () => new Set([].concat(Object.keys(NUMW), [...CURW], FILLW.map(NA), CONNW.map(NA), GENW.map(NA)));
+  function fuzzyFix(text) {
+    const voc = vocab(), skip = SKIP();
+    return String(text || '').split(/\s+/).filter(Boolean).map(w => {
+      const n = NA(w);
+      if (n.length < 4 || /\d/.test(n) || skip.has(n) || voc.has(n)) return w;
+      const pre = n[0] === 'و' && voc.has(n.slice(1)) ? null : (n[0] === 'و' ? 'و' : '');
+      if (pre === null) return w;
+      const core = pre ? n.slice(1) : n;
+      if (core.length < 4 || skip.has(core)) return w;
+      const max = core.length >= 6 ? 2 : 1;
+      let best = null, bd = max + 1, tie = false;
+      voc.forEach((orig, v) => {
+        if (v.length < 4) return;
+        if (max === 1 && v[0] !== core[0]) return;
+        const d = lev(core, v, max);
+        if (d < bd) { bd = d; best = orig; tie = false; } else if (d === bd && best !== orig) tie = true;
+      });
+      if (!best || bd > max || tie) return w;
+      return (pre ? 'و' : '') + best;
+    }).join(' ');
+  }
+  window.fuzzyFix = fuzzyFix;
+  const origFix = window.asrFix;
+  if (origFix) window.asrFix = t => fuzzyFix(origFix(t));
+
+  // شاشة المراجعة: نوع كل سطر (مصروف/دخل) + التاريخ اللي اتفهم
+  const origReview = window.adReview;
+  window.adReview = function () {
+    const html = origReview();
+    if (!AD || !AD.review) return html;
+    const tp = document.createElement('template'); tp.innerHTML = html;
+    tp.content.querySelectorAll('.rv').forEach((rv, i) => {
+      const d = AD.review[i]; if (!d) return;
+      const inc = d.kind === 'income', first = rv.querySelector('.rvl');
+      const sel = document.createElement('select');
+      sel.dataset.rv = 'kind'; sel.dataset.i = i; sel.setAttribute('aria-label', 'نوع العملية'); sel.style.cssText = 'width:auto;min-width:130px;padding-top:6px;padding-bottom:6px';
+      sel.innerHTML = `<option value="exp" ${inc ? '' : 'selected'}>💸 مصروف</option><option value="income" ${inc ? 'selected' : ''}>💰 دخل</option>`;
+      const kr = document.createElement('div'); kr.style.cssText = 'margin-bottom:6px'; kr.appendChild(sel);
+      if (first) rv.insertBefore(kr, first);
+      if (inc) {
+        const cs = rv.querySelector('select[data-rv="cat"]'); if (cs) cs.style.display = 'none';
+        const nt = rv.querySelector('input[data-rv="note"]'); if (nt) nt.placeholder = 'نوع الدخل (المرتب، حوافز…)';
+        const ps = rv.querySelector('select[data-rv="pay"]'); if (ps && ps.options[0]) ps.options[0].textContent = 'بدون محفظة';
+        rv.classList.add('rvinc');
+      }
+    });
+    let out = tp.innerHTML;
+    if (AD.vdate !== undefined && AD.vdate !== null) out = out.replace('<b>راجع قبل الحفظ</b>', `<b>راجع قبل الحفظ</b><div class="mut" style="margin:6px 0 2px;font-size:13px">📅 فهمت إن التاريخ: <b>${['أول امبارح', 'امبارح', 'النهارده'][AD.vdate + 2]}</b> (تقدر تغيّره من فوق)</div>`);
+    return out;
+  };
+  document.addEventListener('change', e => {
+    const t = e.target;
+    if (!AD || !AD.review || !t.dataset || t.dataset.rv !== 'kind') return;
+    const d = AD.review[+t.dataset.i]; if (!d) return;
+    d.kind = t.value === 'income' ? 'income' : undefined; d.guess = false; adPaint();
+  });
+
+  // الحفظ: سطور الدخل تروح للدخل، والباقي مصاريف عادي
+  const origCommit = window.adCommit;
+  window.adCommit = function (drafts, date) {
+    const inc = drafts.filter(d => d.kind === 'income'), exp = drafts.filter(d => d.kind !== 'income');
+    inc.forEach(d => { const x = { id: uid(), month: date.slice(0, 7), date, label: (d.note || '').trim() || 'دخل', amount: d.amount }; if (d.pay) x.wallet = d.pay; S.income.push(x); });
+    const incMsg = inc.length ? '💰 اتسجل دخل ' + fmt2(sum(inc, 'amount')) : '';
+    if (exp.length) { origCommit(exp, date); if (incMsg) setTimeout(() => toast(incMsg), 50); return; }
+    if (!inc.length) return;
+    save(); closeAdd(); setDay(date); toast(incMsg + ' (' + mName(date.slice(0, 7)) + ')');
+  };
+
   try { paintChrome(); } catch (e) {}
 })();

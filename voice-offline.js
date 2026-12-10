@@ -274,7 +274,7 @@
       recLog(R, 'asr ' + r.ms + 'ms');
       idleKill();
       if (REC !== R) return;
-      const text = asrFix(r.text);
+      const text = window.asrFix(r.text); // ممكن تكون متوسّعة (تصحيح بكلماتك) من features.js
       window.recCancel();
       if (!text) { micFail('nomatch', R); return; }
       AD.voiceText = text;
