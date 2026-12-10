@@ -5,7 +5,7 @@
  * - بيانات المستخدم في localStorage ومفيش أي تحديث هنا بيلمسها.
  * كل المسارات نسبية عشان تشتغل على GitHub Pages تحت /Masrofi/.
  */
-const VERSION = 'v2.0.0';
+const VERSION = 'v2.0.1';
 const CORE_CACHE = 'masrofi-core-' + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
 const KEEP = [CORE_CACHE, VOICE_LIB_CACHE, 'transformers-cache'];

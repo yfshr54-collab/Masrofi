@@ -396,7 +396,7 @@
     }
     if (!window.voiceReady()) {
       const legacy = !!SRC && navigator.onLine && !VS.busy;
-      return `<div class="vbox" style="align-items:stretch"><div style="text-align:center;font-size:40px" aria-hidden="true">🎙️</div><b style="text-align:center">التسجيل الصوتي من غير نت</b>${setupHtml('voice')}
+      return `<div class="vbox" style="align-items:stretch;padding-top:0">${setupHtml('voice')}
         ${legacy ? '<button type="button" class="btn sec" style="width:100%" data-act="vLegacy">🎤 أو سجّل دلوقتي بخدمة المتصفح (محتاجة نت)</button>' : ''}
         ${AD.vfail ? `<div class="vfail" role="alert"><b>⚠️ ${esc(AD.vfail.msg)}</b><details style="margin-top:10px"><summary class="mut">تفاصيل الفحص</summary><pre>${esc(AD.vfail.log || '')}</pre></details></div>` : ''}</div>
         <label for="vTxt">أو اكتب/اتكلم من الكيبورد</label><textarea id="vTxt" rows="3" placeholder="مثال: دفعت 20 جنيه فطار و15 جنيه مواصلات و50 جنيه غداء">${esc(AD.voiceText || '')}</textarea>
@@ -406,6 +406,23 @@
     return L.adVoice().replace('<div class="vlab" id="vlab" aria-live="polite">اضغط للتسجيل</div>',
       `<div class="vlab" id="vlab" aria-live="polite">اضغط للتسجيل</div><div class="mut" style="font-size:12.5px;text-align:center">🔒 بيشتغل من غير نت على الموبايل (نموذج ${M.name})</div>`);
   };
+  // تبويب الصوت كقائمة منسدلة: «التسجيل الصوتي» وتحته «اتكلم من مايك الكيبورد»
+  const voiceInner = window.adVoice;
+  const KB_TIP = `<div class="mut" style="margin-bottom:8px">دوس على الزرار، وبعدين دوس 🎤 اللي في كيبورد الموبايل واتكلم. الكلام هيتكتب في خانة النص تحت، وبعدين دوس «تحليل ومراجعة».</div>
+    <button type="button" class="btn" style="width:100%" data-act="adKbMic">⌨️ افتح الكيبورد واتكلم</button>
+    <div class="mut" style="margin-top:8px;font-size:12.5px">مايك الكيبورد بيستخدم خدمة الكيبورد نفسه (زي Gboard). عشان يشتغل من غير نت لازم يكون متفعّل فيه «التعرف على الكلام بدون اتصال» ومنزّل اللغة العربية.</div>`;
+  window.adVoice = function () {
+    const h = voiceInner(), i = h.indexOf('<label for="vTxt">');
+    if (i < 0) return h;
+    const mode = REC ? 'rec' : (AD.vmode !== undefined ? AD.vmode : (UI.vmode || 'rec'));
+    const drop = (id, title, sub, body) => { const open = mode === id; return `<div class="acc${open ? ' open' : ''}"><button type="button" class="acc-h" data-act="adVMode" data-id="${id}" aria-expanded="${open}"><span class="acc-n">${title} <small class="mut" style="font-weight:normal">${sub}</small></span><span class="acc-a" aria-hidden="true">▾</span></button>${open ? `<div class="acc-b">${body}</div>` : ''}</div>`; };
+    return `<div class="vmodes" style="margin-bottom:6px">${drop('rec', '🎙️ التسجيل الصوتي', window.voiceReady() ? '(من غير نت)' : '', h.slice(0, i))}${drop('kb', '⌨️ اتكلم من مايك الكيبورد', '', KB_TIP)}</div>${h.slice(i)}`;
+  };
+  Object.assign(A, {
+    adVMode(d) { if (REC) return; AD.vmode = AD.vmode === d.id || (AD.vmode === undefined && (UI.vmode || 'rec') === d.id) ? null : d.id; if (AD.vmode) { UI.vmode = AD.vmode; saveUI(); } adPaint(); },
+    adKbMic() { const b = $('#vTxt'); if (!b) return; b.focus(); b.scrollIntoView({ block: 'center' }); try { b.setSelectionRange(b.value.length, b.value.length); } catch (e) {} }
+  });
+
   // بنعرض النص اللي اتسمع فوق شاشة المراجعة
   window.adReview = function () {
     const h = L.adReview();
