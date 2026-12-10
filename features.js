@@ -285,5 +285,186 @@
     save(); closeAdd(); setDay(date); toast(incMsg + ' (' + mName(date.slice(0, 7)) + ')');
   };
 
+  /* =====================================================================
+   * 5) صورة الفاتورة: بتتصغّر وتتخزن على الموبايل (IndexedDB) مربوطة بالمصروف
+   *    ملاحظة: الصور مش جوه ملف النسخة الاحتياطية JSON (عشان الملف يفضل صغير).
+   * ===================================================================== */
+  let RCPT = new Set();
+  const rcLoad = async () => { try { RCPT = new Set((await tx('receipts', 'readonly', st => st.getAllKeys())) || []); } catch (e) { RCPT = new Set(); } };
+  rcLoad().then(() => { if (RCPT.size) render(); });
+  // تنضيف الصور اللي مصروفها اتمسح (بعد شوية عشان «تراجع» يلحق)
+  setTimeout(async () => {
+    if (!ready()) return;
+    const ids = new Set(S.expenses.map(x => x.id)), dead = [...RCPT].filter(k => !ids.has(k));
+    if (!dead.length) return;
+    try { await tx('receipts', 'readwrite', st => { dead.forEach(k => st.delete(k)); }); dead.forEach(k => RCPT.delete(k)); } catch (e) {}
+  }, 20000);
+
+  function shrinkImg(file, max, q) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob(b => b ? ok(b) : no(new Error('blob')), 'image/jpeg', q);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); no(new Error('img')); };
+      img.src = url;
+    });
+  }
+  const rcGet = id => tx('receipts', 'readonly', st => st.get(id));
+  async function rcPut(id, blob) { await tx('receipts', 'readwrite', st => st.put(blob, id)); RCPT.add(id); }
+  async function rcDel(id) { await tx('receipts', 'readwrite', st => st.delete(id)); RCPT.delete(id); }
+
+  // خانة الصورة في شاشة الإضافة اليدوية والتعديل
+  let rcURL = null;
+  const rcBox = () => {
+    const has = AD && (AD.rcpt || (AD.edit && RCPT.has(AD.edit) && !AD.rcptDel));
+    return `<div class="rcbox" id="rcbox" style="margin-top:12px"><label for="rcIn">🧾 صورة الفاتورة (اختياري)</label>
+      ${has ? `<div class="row" style="gap:10px;align-items:center"><img id="rcPrev" alt="صورة الفاتورة" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd);cursor:pointer" data-act="rcPreview"><button type="button" class="btn bad sm" data-act="rcRemove">شيل الصورة</button></div>` : ''}
+      <input type="file" id="rcIn" accept="image/*" capture="environment" ${has ? 'hidden' : ''}>
+      <div class="mut" style="font-size:12.5px;margin-top:4px">بتتحفظ على الموبايل بس، ومش بتدخل في ملف النسخة الاحتياطية.</div></div>`;
+  };
+  async function rcPaintPrev() {
+    const im = document.getElementById('rcPrev'); if (!im || !AD) return;
+    let blob = AD.rcpt; if (!blob && AD.edit) { try { blob = await rcGet(AD.edit); } catch (e) {} }
+    if (!blob) return;
+    if (rcURL) URL.revokeObjectURL(rcURL); rcURL = URL.createObjectURL(blob); im.src = rcURL;
+  }
+  const origManual = window.adManual;
+  window.adManual = function () {
+    const h = origManual(), mark = '<div class="row" style="margin-top:14px"><button type="button" class="btn" style="flex:1" data-act="saveExpense">';
+    const i = h.indexOf(mark);
+    if (i < 0) return h;
+    setTimeout(rcPaintPrev, 0);
+    return h.slice(0, i) + rcBox() + h.slice(i);
+  };
+  const rcRepaint = () => { const b = document.getElementById('rcbox'); if (!b) return; const t = document.createElement('div'); t.innerHTML = rcBox(); b.replaceWith(t.firstElementChild); rcPaintPrev(); };
+  document.addEventListener('change', async e => {
+    if (!e.target || e.target.id !== 'rcIn' || !AD) return;
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    try { AD.rcpt = await shrinkImg(f, 1280, 0.72); AD.rcptDel = false; rcRepaint(); toast('🧾 الصورة جاهزة، هتتحفظ مع المصروف'); }
+    catch (x) { toast('معرفتش أفتح الصورة، جرّب صورة تانية'); }
+  });
+
+  const origSave = A.saveExpense;
+  // وريني الصورة
+  function rcShow(id, blob) {
+    const url = URL.createObjectURL(blob), f = $('#dform'), x = id && S.expenses.find(e => e.id === id);
+    f.innerHTML = `<h2 style="margin-top:0">🧾 صورة الفاتورة</h2>${x ? `<div class="mut" style="margin-bottom:8px">${catOf(x.cat).icon} ${esc(catOf(x.cat).name)} • ${fmt2(x.amount)} ${CUR} • ${esc(x.date)}</div>` : ''}
+      <img src="${url}" alt="صورة الفاتورة" style="width:100%;max-height:65vh;object-fit:contain;border-radius:10px;background:#000">
+      <div class="row" style="margin-top:12px"><button type="button" class="btn sec" id="rcOk" style="flex:1">تم</button>${x ? '<button type="button" class="btn bad" id="rcDelB">🗑️ حذف الصورة</button>' : ''}</div>`;
+    f.onsubmit = e => e.preventDefault();
+    const done = () => { $('#dlg').close(); URL.revokeObjectURL(url); };
+    $('#rcOk').onclick = done;
+    const d = $('#rcDelB'); if (d) d.onclick = () => { done(); askC('حذف صورة الفاتورة؟', async () => { await rcDel(id); toast('اتمسحت الصورة'); render(); }, 'حذف'); };
+    $('#dlg').showModal();
+  }
+  Object.assign(A, {
+    async saveExpense() {
+      const pend = AD && AD.rcpt, drop = AD && AD.rcptDel, edit = AD && AD.edit, before = new Set(S.expenses.map(x => x.id));
+      origSave.apply(A, arguments);
+      if (AD && document.getElementById('addscr')) return; // ما اتحفظش (مبلغ غلط مثلاً)
+      const id = edit || (S.expenses.find(x => !before.has(x.id)) || {}).id;
+      if (!id) return;
+      try { if (pend) await rcPut(id, pend); else if (drop && edit) await rcDel(id); } catch (e) { toast('⚠️ الصورة ما اتحفظتش: ' + (e.message || e)); }
+      if (pend || drop) render();
+    },
+    rcRemove() { if (!AD) return; AD.rcpt = null; AD.rcptDel = !!AD.edit; rcRepaint(); },
+    async rcPreview() { let b = AD && AD.rcpt; if (!b && AD && AD.edit) b = await rcGet(AD.edit); if (b) rcShow(null, b); },
+    async rcView(d) { try { const b = await rcGet(d.id); if (b) rcShow(d.id, b); else { RCPT.delete(d.id); render(); toast('الصورة مش موجودة'); } } catch (e) { toast('معرفتش أفتح الصورة'); } }
+  });
+  const origRow = window.expRow;
+  window.expRow = function (x) {
+    const h = origRow(x);
+    if (!RCPT.has(x.id)) return h;
+    return h.replace('<button class="btn sec sm" data-act="rowMenu"', `<button class="btn sec sm" data-act="rcView" data-id="${x.id}" aria-label="صورة الفاتورة">🧾</button><button class="btn sec sm" data-act="rowMenu"`);
+  };
+
+  /* =====================================================================
+   * 6) المحافظ والأرصدة: رصيد لكل وسيلة دفع (كاش، فيزا، بنك، محفظة…) + تحويلات
+   *    الرصيد = الرصيد اللي حددته + الدخل الداخل عليها − المصاريف المدفوعة منها ± التحويلات
+   * ===================================================================== */
+  const W = () => { if (!S.wallets || typeof S.wallets !== 'object') S.wallets = {}; if (!Array.isArray(S.transfers)) S.transfers = []; return S.wallets; };
+  function flows(name) {
+    let f = 0;
+    S.expenses.forEach(e => { if (e.pay === name) f -= +e.amount || 0; });
+    S.income.forEach(x => { if (x.wallet === name) f += +x.amount || 0; });
+    (S.transfers || []).forEach(t => { if (t.to === name) f += +t.amount || 0; if (t.from === name) f -= +t.amount || 0; });
+    return f;
+  }
+  const tracked = name => !!(S.wallets && S.wallets[name]);
+  const balance = name => ((S.wallets && S.wallets[name] && +S.wallets[name].open) || 0) + flows(name);
+  window.walletBalance = balance;
+  const walletNames = () => { const s = new Set(payList()); Object.keys(S.wallets || {}).forEach(k => s.add(k)); return [...s]; };
+  const sgn = n => (n < 0 ? '−' : '') + fmt2(Math.abs(n)) + ' ' + CUR;
+
+  window.walletCard = function () {
+    const names = walletNames(), tr = names.filter(tracked), total = tr.reduce((a, n) => a + balance(n), 0);
+    const rows = names.map(n => {
+      const on = tracked(n), b = balance(n);
+      return `<div class="item"><span>${esc(n)}${on ? '' : ' <span class="mut" style="font-size:12px">(مش متتبّعة)</span>'}</span><span class="row">${on ? `<b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${sgn(b)}</b>` : ''}<button class="btn sec sm" data-act="wSet" data-id="${esc(n)}">${on ? '✎' : 'حدد الرصيد'}</button></span></div>`;
+    }).join('');
+    const last = (S.transfers || []).slice(-5).reverse().map(t => `<div class="item"><span class="mut">${esc(t.date)} • ${esc(t.from)} ← ${esc(t.to)}</span><span class="row"><b>${fmt2(t.amount)}</b><button class="btn bad sm" data-act="wTrDel" data-id="${t.id}" aria-label="حذف التحويل">✕</button></span></div>`).join('');
+    return `<div class="card"><h3>👛 المحافظ والأرصدة</h3>
+      <div class="mut" style="margin-bottom:8px">حدد رصيد كل محفظة دلوقتي، وبعد كده التطبيق بيحسبه لوحده: المصاريف بتتخصم من وسيلة الدفع بتاعتها، والدخل بيتضاف للمحفظة اللي تختارها.</div>
+      ${tr.length ? `<div class="item"><b>إجمالي اللي معاك</b><b>${sgn(total)}</b></div>` : ''}
+      ${rows}
+      <div class="row wrapx" style="margin-top:10px"><button class="btn sm" data-act="wTransfer" ${names.length < 2 ? 'disabled' : ''}>🔁 تحويل بين محفظتين</button><button class="btn sec sm" data-act="wAdd">+ محفظة جديدة</button></div>
+      ${last ? `<div class="mut" style="margin:12px 0 4px">آخر التحويلات</div>${last}` : ''}</div>`;
+  };
+  const num = v => { const n = typeof calcVal === 'function' ? calcVal(String(v)) : parseFloat(v); return isFinite(n) ? n : NaN; };
+  Object.assign(A, {
+    wSet(d) {
+      const n = d.id, on = tracked(n);
+      openForm('رصيد «' + n + '» دلوقتي', [{ k: 'bal', l: 'الرصيد الحالي (اكتب − لو بالسالب، زي كارت ائتمان)', t: 'text', v: on ? Math.round(balance(n) * 100) / 100 : '', ph: '0' }], o => {
+        const v = num(String(o.bal).replace('−', '-'));
+        if (!isFinite(v)) { toast('اكتب رقم صحيح'); return; }
+        W()[n] = { open: v - flows(n) }; save(); render(); toast('✅ اتحدد رصيد ' + n);
+      }, on ? '<button type="button" class="btn bad sm" id="wStop" style="margin-top:10px">إيقاف تتبّع المحفظة دي</button>' : '');
+      const st = document.getElementById('wStop');
+      if (st) st.onclick = () => { $('#dlg').close(); delete W()[n]; save(); render(); toast('اتوقف تتبّع ' + n); };
+      const inp = document.querySelector('#dform input[name="bal"]'); if (inp) { inp.setAttribute('inputmode', 'decimal'); inp.setAttribute('dir', 'ltr'); }
+    },
+    wAdd() {
+      openForm('محفظة أو حساب جديد', [{ k: 'name', l: 'الاسم (مثال: بنك مصر، فودافون كاش)' }, { k: 'bal', l: 'الرصيد الحالي', t: 'text', ph: '0', req: false }], o => {
+        const n = String(o.name || '').trim(); if (!n) return;
+        if (!payList().includes(n)) S.pays = payList().concat(n);
+        const v = num(String(o.bal || '0').replace('−', '-'));
+        W()[n] = { open: (isFinite(v) ? v : 0) - flows(n) }; save(); render(); toast('✅ اتضافت ' + n);
+      });
+    },
+    wTransfer() {
+      const ns = walletNames(), opts = ns.map(n => [n, n]);
+      openForm('تحويل بين محفظتين', [
+        { k: 'from', l: 'من', t: 'select', opts, v: ns[0] },
+        { k: 'to', l: 'إلى', t: 'select', opts, v: ns[1] },
+        { k: 'amount', l: 'المبلغ', t: 'number' },
+        { k: 'date', l: 'التاريخ', t: 'date', v: todayStr() }
+      ], o => {
+        if (o.from === o.to) { toast('اختار محفظتين مختلفتين'); return; }
+        if (!(o.amount > 0)) { toast('اكتب مبلغ صحيح'); return; }
+        W(); S.transfers.push({ id: uid(), date: o.date || todayStr(), from: o.from, to: o.to, amount: o.amount });
+        save(); render(); toast('🔁 اتحوّل ' + fmt2(o.amount) + ' من ' + o.from + ' لـ ' + o.to);
+      });
+    },
+    wTrDel(d) { askC('حذف التحويل ده؟', () => { S.transfers = (S.transfers || []).filter(t => t.id !== d.id); save(); render(); }, 'حذف'); },
+    // إضافة دخل: نفس الشكل + اختيار المحفظة اللي الفلوس دخلت عليها
+    addIncome() {
+      const ws = [['', 'بدون محفظة']].concat(walletNames().map(n => [n, n]));
+      openForm('إضافة دخل', [
+        { k: 'label', l: 'النوع', v: S.income.some(x => x.month === M) ? 'دخل إضافي' : 'المرتب' },
+        { k: 'amount', l: 'المبلغ', t: 'number' },
+        { k: 'wallet', l: 'دخل على أنهي محفظة؟', t: 'select', opts: ws, v: (UI && UI.lastIncW) || '' }
+      ], o => {
+        const x = { id: uid(), month: M, label: o.label || 'دخل', amount: o.amount };
+        if (o.wallet) { x.wallet = o.wallet; UI.lastIncW = o.wallet; saveUI(); }
+        S.income.push(x); save(); render();
+      });
+    }
+  });
+
   try { paintChrome(); } catch (e) {}
 })();
