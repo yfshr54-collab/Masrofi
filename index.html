@@ -1063,14 +1063,14 @@ function viewMoreCards(){
   ${typeof voiceCard==='function'?voiceCard():''}
   ${typeof updateCard==='function'?updateCard():''}
   ${typeof walletCard==='function'?walletCard():''}
-  <div class="card"><h3>🔐 الأمان</h3>${!hasCrypto()?'<div class="mut">التشفير مش متاح في المتصفح ده (لازم الملف يتفتح في متصفح حديث).</div>':CK?`<div class="mut" style="margin-bottom:8px">✅ بياناتك مشفّرة (AES-256) بكلمة سر. لو نسيتها مفيش طريقة لاسترجاعها.</div><div class="row wrapx"><button class="btn" data-act="lockNow">🔒 قفل الآن</button><button class="btn sec" data-act="changePw">تغيير الكلمة</button><button class="btn bad" data-act="removePw">إلغاء الحماية</button></div>`:`<div class="mut" style="margin-bottom:8px">بياناتك حالياً مش محمية. فعّل كلمة سر وهتتشفّر بياناتك فعلاً، مش مجرد شاشة قفل.</div><button class="btn" data-act="setPw">تفعيل كلمة سر</button>`}</div>
-  ${pinCard()}
+  ${typeof protectCard==='function'?protectCard():secCard()+pinCard()}
   <div class="card"><h3>💾 النسخ الاحتياطي</h3><div class="mut" style="margin-bottom:8px" id="syncst">${syncLabel()}</div><div class="mut" style="margin-bottom:8px"> خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.</div><div class="mut" style="margin-bottom:8px"><b>${bakLabel()}</b></div>
   <div class="row wrapx"><button class="btn" data-act="export">تصدير نسخة (JSON)</button><button class="btn sec" data-act="shareBackup">📤 مشاركة لـ Google Drive</button><button class="btn sec" data-act="csv">تصدير المصاريف (CSV)</button><button class="btn sec" data-act="copyBackup">نسخ النسخة كنص</button><button class="btn sec" data-act="import">استيراد نسخة احتياطية</button>${snapTs()?'<button class="btn sec" data-act="undoImport">↩️ رجوع لقبل آخر استيراد</button>':''}</div>${snapTs()?`<div class="mut" style="margin-top:6px">آخر نسخة تلقائية قبل استيراد: ${new Date(snapTs()).toLocaleString('ar-EG-u-nu-latn')}</div>`:''}</div>
   ${typeof snapCard==='function'?snapCard():''}
   <div class="card"><h3>🗑️ إعادة ضبط</h3><button class="btn bad" data-act="reset">مسح كل البيانات</button></div>`;
 }
 
+function secCard(){return`<div class="card"><h3>🔐 الأمان</h3>${!hasCrypto()?'<div class="mut">التشفير مش متاح في المتصفح ده (لازم الملف يتفتح في متصفح حديث).</div>':CK?`<div class="mut" style="margin-bottom:8px">✅ بياناتك مشفّرة (AES-256) بكلمة سر. لو نسيتها مفيش طريقة لاسترجاعها.</div><div class="row wrapx"><button class="btn" data-act="lockNow">🔒 قفل الآن</button><button class="btn sec" data-act="changePw">تغيير الكلمة</button><button class="btn bad" data-act="removePw">إلغاء الحماية</button></div>`:`<div class="mut" style="margin-bottom:8px">بياناتك حالياً مش محمية. فعّل كلمة سر وهتتشفّر بياناتك فعلاً، مش مجرد شاشة قفل.</div><button class="btn" data-act="setPw">تفعيل كلمة سر</button>`}</div>`}
 /* ========== المستخدم ========== */
 let welcomed=false,WEL=true;
 function closeWelcome(){WEL=false;const w=$('#welcome');if(w)w.hidden=true;if(!LOCKED&&!LOADING)render()}

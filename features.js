@@ -466,5 +466,25 @@
     }
   });
 
+  /* =====================================================================
+   * 7) «🛡️ الحماية»: كلمة السر (التشفير) + قفل الـ PIN + البصمة في قائمة منسدلة واحدة
+   * ===================================================================== */
+  window.protectCard = function () {
+    const tp = document.createElement('template');
+    tp.innerHTML = secCard() + pinCard(); // pinCard بيضيف كارت البصمة بعده (extras.js)
+    const parts = [];
+    [...tp.content.children].filter(c => c.classList.contains('card')).forEach(c => {
+      const h = c.querySelector('h3'); const title = h ? h.innerHTML : ''; if (h) h.remove();
+      parts.push(`<div class="psec"><div class="psec-h">${title}</div>${c.innerHTML}</div>`);
+    });
+    if (!parts.length) return '';
+    return `<div class="card"><h3>🛡️ الحماية</h3>${parts.join('')}</div>`;
+  };
+  if (!document.getElementById('psec-css')) {
+    const st = document.createElement('style'); st.id = 'psec-css';
+    st.textContent = '.psec{padding:12px 0;border-top:1px dashed var(--line,#d6dde3)}.psec:first-child{border-top:0;padding-top:2px}.psec-h{font-weight:bold;margin-bottom:8px;font-size:15px}';
+    document.head.appendChild(st);
+  }
+
   try { paintChrome(); } catch (e) {}
 })();

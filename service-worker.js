@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.2.0';
-const NOTES = 'إخفاء المبالغ 👁️، نسخ تلقائية يومية ومشاركة النسخة لـ Drive، بصمة قبل العمليات الحساسة، نقطة تنبيه بالتحديث، صوت أذكى (امبارح/قبضت المرتب)، صورة الفاتورة، والمحافظ والأرصدة.';
+const VERSION = 'v2.2.1';
+const NOTES = 'الأمان وقفل الـ PIN والبصمة بقوا في قائمة واحدة اسمها «🛡️ الحماية» في المزيد.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
