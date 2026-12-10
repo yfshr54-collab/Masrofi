@@ -4,8 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f766e">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script>
+/* بنلقط حدث التثبيت من أول لحظة (قبل ما باقي الكود يحمّل) عشان ما يضيعش */
+window.__bip=null;window.__bipAt=0;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;window.__bipAt=Date.now();try{document.dispatchEvent(new Event('masrofi-bip'))}catch(x){}});
+window.addEventListener('appinstalled',function(){window.__bip=null;try{localStorage.setItem('masrofi_installed',String(Date.now()))}catch(x){}});
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ميزانيتي">
@@ -450,7 +458,7 @@ body.adopen{overflow:hidden}
 #toast{z-index:71}
 @media print{.addscr,#toastu{display:none}}
 </style>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<link href="fonts/amiri.css" rel="stylesheet">
 </head>
 <body>
 <header><div class="wrap">
@@ -1021,7 +1029,7 @@ function catDrops(){
 }
 function viewMore(){
   if(calcPage)return viewCalc();
-  const pwa=isStandalone()?'<div class="mut">✅ التطبيق متثبّت وبيشتغل أوفلاين.</div>':deferredPrompt?'<button class="btn" data-act="installApp">📲 تثبيت التطبيق على الموبايل</button>':/iphone|ipad|ipod/i.test(navigator.userAgent)?'<div class="mut">على iPhone: دوس زرار المشاركة ثم "إضافة إلى الشاشة الرئيسية".</div>':'<div class="mut">لو فتحت التطبيق من رابط موقع (https)، هيظهر هنا زرار التثبيت وبعدها يشتغل من غير نت.</div>';
+  const pwa=isStandalone()?'<div class="mut">✅ التطبيق متثبّت وبيشتغل أوفلاين.</div>':/iphone|ipad|ipod/i.test(navigator.userAgent)?'<div class="mut">على iPhone: دوس زرار المشاركة ثم "إضافة إلى الشاشة الرئيسية".</div>':'<button class="btn" data-act="installApp">📲 تثبيت التطبيق على الموبايل</button><div class="mut" style="margin-top:6px">'+(deferredPrompt?'✅ جاهز للتثبيت كتطبيق مستقل.':'لو المتصفح ما عرضش نافذة التثبيت، الزرار هيشرحلك السبب والطريقة البديلة.')+'</div>';
   return`<h2>☰ المزيد</h2>
   <div class="card"><div class="row between"><h3 style="margin:0">👤 حسابك</h3><button class="btn sm" data-act="editProfile">تعديل الاسم والصورة</button></div></div>
   <div class="card" style="padding-top:2px;padding-bottom:2px">${catDrops()}</div>
@@ -1029,6 +1037,7 @@ function viewMore(){
   ${themeCard()}
   ${seasonsCard()}
   <div class="card"><h3>📲 التطبيق والأوفلاين</h3>${pwa}</div>
+  ${typeof voiceCard==='function'?voiceCard():''}
   <div class="card"><h3>🔐 الأمان</h3>${!hasCrypto()?'<div class="mut">التشفير مش متاح في المتصفح ده (لازم الملف يتفتح في متصفح حديث).</div>':CK?`<div class="mut" style="margin-bottom:8px">✅ بياناتك مشفّرة (AES-256) بكلمة سر. لو نسيتها مفيش طريقة لاسترجاعها.</div><div class="row wrapx"><button class="btn" data-act="lockNow">🔒 قفل الآن</button><button class="btn sec" data-act="changePw">تغيير الكلمة</button><button class="btn bad" data-act="removePw">إلغاء الحماية</button></div>`:`<div class="mut" style="margin-bottom:8px">بياناتك حالياً مش محمية. فعّل كلمة سر وهتتشفّر بياناتك فعلاً، مش مجرد شاشة قفل.</div><button class="btn" data-act="setPw">تفعيل كلمة سر</button>`}</div>
   ${pinCard()}
   <div class="card"><h3>💾 النسخ الاحتياطي</h3><div class="mut" style="margin-bottom:8px" id="syncst">${syncLabel()}</div><div class="mut" style="margin-bottom:8px"> خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.</div><div class="mut" style="margin-bottom:8px"><b>${bakLabel()}</b></div>
@@ -2714,18 +2723,87 @@ Object.assign(A,{
  fab(){const el=document.querySelector('[data-fold="form"]');if(!el)return;if(!el.classList.contains('open'))A.fold({id:'form'});el.scrollIntoView({behavior:calm()?'auto':'smooth',block:'center'});setTimeout(()=>{const i=$('#qText')||$('#eAmt');if(i)i.focus()},250)},
  clearQ(){Q={text:'',min:'',max:'',from:'',to:'',all:false,fixed:false};filterCat='all';render()},
  monthReport(){buildReport();document.body.classList.add('rp');setTimeout(()=>window.print(),120)},
- installApp(){if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt.userChoice.finally(()=>{deferredPrompt=null;render()})}
+ async installApp(){
+  const p=deferredPrompt||window.__bip;
+  if(!p){installHelp();return}
+  try{
+   await p.prompt();
+   const c=await p.userChoice;
+   if(c&&c.outcome==='accepted')toast('جاري تثبيت التطبيق… هيظهر على الشاشة الرئيسية خلال ثواني');
+   else toast('اتلغى التثبيت. تقدر تثبّته في أي وقت من هنا.');
+  }catch(err){installHelp(err)}
+  finally{deferredPrompt=null;window.__bip=null;render()}
+ }
 });
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='qText'){qHint(t.value);return}const k=t.dataset&&t.dataset.q;if(!k)return;Q[k]=t.type==='checkbox'?t.checked:t.value;const r=$('#qres');if(r)r.innerHTML=qRes()});
 document.addEventListener('click',e=>{document.querySelectorAll('details.menu[open]').forEach(m=>{if(!m.contains(e.target)||e.target.closest('[data-act]'))m.open=false})});
 window.addEventListener('afterprint',()=>{document.body.classList.remove('rp');const r=$('#rpt');if(r)r.innerHTML=''});
-let deferredPrompt=null;
+let deferredPrompt=window.__bip||null;
 const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;if(tab==='more')render()});
-window.addEventListener('appinstalled',()=>{deferredPrompt=null;toast('اتثبّت التطبيق ✅');if(tab==='more')render()});
+document.addEventListener('masrofi-bip',()=>{deferredPrompt=window.__bip;if(tab==='more')render();installNudge()});
+window.addEventListener('appinstalled',()=>{deferredPrompt=null;window.__bip=null;toast('اتثبّت التطبيق ✅ افتحه من الشاشة الرئيسية');if(tab==='more')render()});
+/* ===== تشخيص التثبيت: لو المتصفح ما بعتش حدث التثبيت بنقول السبب والطريقة البديلة ===== */
+async function installChecks(){
+  const ua=navigator.userAgent,out=[];
+  const add=(ok,label,fix)=>out.push({ok,label,fix});
+  add(!!window.isSecureContext,'الرابط آمن (https)','افتح التطبيق من الرابط https://yfshr54-collab.github.io/Masrofi/ مش من ملف على الموبايل.');
+  const inApp=/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|; wv\)|WhatsApp/i.test(ua);
+  add(!inApp,'مفتوح في متصفح كامل','إنت فاتح الرابط من جوه تطبيق (واتساب/فيسبوك…). افتحه في Google Chrome من قائمة ⋮ ← "فتح في Chrome".');
+  const chrome=/Chrome\/\d+/.test(ua)&&!/SamsungBrowser|EdgA|OPR|Firefox|YaBrowser|UCBrowser|MiuiBrowser|HeyTap/i.test(ua);
+  add(chrome||!/android/i.test(ua),'Google Chrome','المتصفح ده ممكن ما يدعمش نافذة التثبيت المباشرة. استخدم Google Chrome أو الطريقة اليدوية تحت.');
+  let mOk=false,mMsg='';
+  try{const r=await fetch('manifest.json',{cache:'no-store'});if(r.ok){const m=await r.json();mOk=!!(m.name&&m.icons&&m.icons.some(i=>/512/.test(i.sizes))&&m.start_url&&m.display==='standalone')}else mMsg=' (HTTP '+r.status+')'}catch(e){mMsg=navigator.onLine?' ('+e.message+')':' (مفيش نت دلوقتي)'}
+  add(mOk,'ملف manifest.json سليم'+mMsg,'ملف manifest.json مش واصل. اتأكد إنه مرفوع جنب index.html على GitHub.');
+  let sw=false,swMsg='';
+  if('serviceWorker' in navigator){try{const r=await navigator.serviceWorker.getRegistration();sw=!!(r&&(r.active||r.waiting||r.installing))}catch(e){swMsg=e.message}}else swMsg=' (المتصفح ما بيدعمهوش)';
+  add(sw,'Service Worker شغال (للأوفلاين)'+(SWERR?' — '+SWERR:swMsg),'ملف service-worker.js مش واصل أو فيه خطأ. اتأكد إنه مرفوع جنب index.html، وبعدين اقفل الصفحة وافتحها تاني.');
+  let inst=false;
+  try{if(navigator.getInstalledRelatedApps){const a=await navigator.getInstalledRelatedApps();inst=a&&a.length>0}}catch(e){}
+  if(!inst){try{inst=!!localStorage.getItem('masrofi_installed')}catch(e){}}
+  return{list:out,installed:inst,chrome,inApp};
+}
+async function installHelp(err){
+  const f=$('#dform');
+  f.innerHTML='<h2 style="margin-top:0">📲 تثبيت التطبيق</h2><div class="mut">بنفحص المتصفح…</div>';
+  f.onsubmit=e=>e.preventDefault();
+  if(!$('#dlg').open)$('#dlg').showModal();
+  const c=await installChecks();
+  const bad=c.list.filter(x=>!x.ok);
+  const rows=c.list.map(x=>`<div class="item"><span>${x.ok?'✅':'❌'} ${esc(x.label)}</span></div>${x.ok?'':`<div class="mut" style="margin:-2px 0 8px;font-size:13px">${esc(x.fix)}</div>`}`).join('');
+  const why=err?`<div class="vfail" role="alert" style="margin:0 0 10px"><b>⚠️ فشل فتح نافذة التثبيت:</b> ${esc(err.message||String(err))}</div>`
+   :c.installed?`<div class="mut" style="margin-bottom:10px"><b>✅ التطبيق متثبّت بالفعل على الموبايل ده.</b> عشان كده المتصفح مش بيعرض نافذة التثبيت تاني. افتح «مصروفي» من الشاشة الرئيسية أو قائمة التطبيقات.</div>`
+   :`<div class="mut" style="margin-bottom:10px"><b>المتصفح ما عرضش نافذة التثبيت لسه.</b> ${bad.length?'السبب غالباً في البنود اللي عليها ❌ تحت.':'كل الشروط سليمة؛ Chrome أحياناً بيأخر النافذة لحد ما تتفاعل مع الصفحة شوية، أو لو رفضت التثبيت قبل كده بيوقفها فترة. استخدم الطريقة اليدوية، وهي بتثبّت نفس التطبيق المستقل.'}</div>`;
+  f.innerHTML=`<h2 style="margin-top:0">📲 تثبيت التطبيق</h2>${why}${rows}
+  <h3 style="margin:14px 0 6px">الطريقة اليدوية (Google Chrome على أندرويد)</h3>
+  <ol style="margin:0;padding-inline-start:20px;line-height:1.9">
+   <li>دوس على قائمة Chrome <b>⋮</b> (فوق على الشمال/اليمين).</li>
+   <li>اختار <b>«تثبيت التطبيق»</b> (Install app). لو مش ظاهرة اختار <b>«إضافة إلى الشاشة الرئيسية»</b>.</li>
+   <li>دوس <b>«تثبيت»</b>. هيظهر «مصروفي» في الشاشة الرئيسية وقائمة التطبيقات، ويفتح من غير شريط المتصفح.</li>
+  </ol>
+  <div class="mut" style="margin-top:8px;font-size:13px">Samsung Internet: القائمة ☰ ← «إضافة الصفحة إلى» ← «الشاشة الرئيسية». iPhone: زرار المشاركة ← «إضافة إلى الشاشة الرئيسية».</div>
+  <div class="row" style="margin-top:14px"><button type="button" class="btn" id="ihRetry" style="flex:1">🔄 جرّب تاني</button><button type="button" class="btn sec" id="ihClose">تمام</button></div>`;
+  $('#ihClose').onclick=()=>$('#dlg').close();
+  $('#ihRetry').onclick=()=>{$('#dlg').close();if(window.__bip||deferredPrompt)A.installApp();else{toast('لسه المتصفح ما بعتش نافذة التثبيت');setTimeout(()=>installHelp(),300)}};
+}
+// تنبيه صغير مرة في الأسبوع بالكتير لما التثبيت يبقى متاح
+function installNudge(){
+  if(isStandalone())return;
+  let last=0;try{last=+localStorage.getItem('masrofi_inudge')||0}catch(e){}
+  if(Date.now()-last<7*864e5)return;
+  try{localStorage.setItem('masrofi_inudge',String(Date.now()))}catch(e){}
+  let el=document.getElementById('inudge');if(el)el.remove();
+  el=document.createElement('div');el.id='inudge';el.setAttribute('role','status');
+  el.style.cssText='position:fixed;bottom:90px;inset-inline:0;margin:auto;width:max-content;max-width:92vw;background:#111;color:#fff;padding:6px 8px 6px 16px;border-radius:20px;font-size:14px;display:flex;align-items:center;gap:10px;z-index:72';
+  el.innerHTML='<span>📲 ثبّت «مصروفي» على موبايلك ويشتغل من غير نت</span><button type="button" style="background:#fff;color:#111;border:0;border-radius:14px;padding:6px 12px;font:inherit;font-size:13px;min-height:32px">تثبيت</button><button type="button" aria-label="إغلاق" style="background:none;color:#fff;border:0;font-size:18px;min-height:32px;padding:0 6px">×</button>';
+  const [ok,x]=el.querySelectorAll('button');ok.onclick=()=>{el.remove();A.installApp()};x.onclick=()=>el.remove();
+  document.body.appendChild(el);setTimeout(()=>el.remove(),12000);
+}
 window.addEventListener('offline',()=>toast('مفيش نت - التطبيق شغال أوفلاين'));
 window.addEventListener('online',()=>toast('رجع النت ✅'));
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}
+let SWERR='';
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener('load',()=>{navigator.serviceWorker.register('service-worker.js',{scope:'./'}).then(r=>{r.update&&r.update().catch(()=>{})}).catch(e=>{SWERR=(e&&e.message)||String(e)})})}
+// نطلب تخزين دائم عشان المتصفح ما يمسحش البيانات أو النموذج الصوتي لما المساحة تقل
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>{if(!p)navigator.storage.persist()})}catch(e){}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-pk]');if(b)pinKey(b.dataset.pk)});
 document.addEventListener('keydown',e=>{if(!pinOpen||$('#dlg').open)return;if(/^[0-9]$/.test(e.key))pinKey(e.key);else if(e.key==='Backspace')pinKey('x')});
 document.addEventListener('change',e=>{if(e.target.id==='pinAuto'){const c=pinCfg();if(c){c.auto=+e.target.value;try{localStorage.setItem(PINKEY,JSON.stringify(c))}catch(x){}}}});
@@ -2767,5 +2845,6 @@ Object.assign(A,{
   cancelEdit(){closeAdd()}
 });
 </script>
+<script src="voice-offline.js"></script>
 </body>
 </html>
