@@ -77,7 +77,9 @@
       await bioCheck(cfg);
       bioDoneAt = Date.now();
       pinOpen = false; pinFails = 0; pinBuf = ''; $('#pinlock').hidden = true; $('#pinlock').innerHTML = '';
+      if (window.afterUnlock) window.afterUnlock();
     } catch (e) {
+      if (window.failLog && !(e && (e.name === 'NotAllowedError' || e.name === 'AbortError'))) window.failLog('bio');
       if (pinOpen) paintPin(auto && e && e.name === 'NotAllowedError' ? 'دوس «افتح بالبصمة» أو اكتب الـ PIN' : '⚠️ ' + bioErr(e) + ' — جرّب تاني أو اكتب الـ PIN');
     } finally { bioBusy = false; bioDoneAt = Date.now(); }
   }

@@ -486,5 +486,166 @@
     document.head.appendChild(st);
   }
 
+  /* =====================================================================
+   * 8) حماية إضافية: قفل تلقائي بعد عدم الاستخدام، غطا في قائمة التطبيقات المفتوحة، وسجل محاولات الفتح الغلط
+   * ===================================================================== */
+  const PKEY = 'masrofi_prot';
+  const prot = () => { try { return Object.assign({ idle: 0, cover: true }, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) { return { idle: 0, cover: true }; } };
+  const protSet = o => { try { localStorage.setItem(PKEY, JSON.stringify(Object.assign(prot(), o))); } catch (e) {} };
+  const hasLock = () => !!(pinCfg() || CK);
+  const lockNowAny = () => { if (pinCfg()) { if (!pinOpen) showPin(); } else if (CK && !LOCKED) A.lockNow(); };
+
+  // (أ) قفل تلقائي لو التطبيق فضل مفتوح من غير لمس
+  let lastAct = Date.now();
+  ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'].forEach(ev => addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => {
+    const m = +prot().idle; if (!m || !hasLock() || document.hidden || pinOpen || LOCKED) return;
+    if (REC && REC.started) { lastAct = Date.now(); return; } // ما نقفلش وسط تسجيل صوتي
+    if (Date.now() - lastAct >= m * 60000) { lastAct = Date.now(); lockNowAny(); }
+  }, 5000);
+
+  // (ب) غطا وقت الخروج من التطبيق، عشان لقطة «التطبيقات المفتوحة» ما تبينش المبالغ
+  const cover = document.createElement('div');
+  cover.id = 'privcover'; cover.setAttribute('aria-hidden', 'true');
+  cover.innerHTML = '<div style="font-size:46px">🔒</div><div style="margin-top:8px;font-weight:bold">مصروفي</div>';
+  cover.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:#0f766e;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;font-size:18px';
+  document.body.appendChild(cover);
+  const coverOn = () => { if (prot().cover && hasLock()) cover.style.display = 'flex'; };
+  const coverOff = () => { cover.style.display = 'none'; };
+  document.addEventListener('visibilitychange', () => { document.hidden ? coverOn() : setTimeout(coverOff, 60); });
+  addEventListener('pagehide', coverOn);
+  addEventListener('blur', () => { if (!document.querySelector('dialog[open]') && !(REC && REC.started)) coverOn(); });
+  addEventListener('focus', coverOff); addEventListener('pageshow', coverOff);
+  document.addEventListener('pointerdown', coverOff, true);
+
+  // (ج) سجل محاولات الفتح الغلط (PIN أو بصمة)
+  const FKEY = 'masrofi_faillog', FSEEN = 'masrofi_failseen';
+  const flog = () => { try { return JSON.parse(localStorage.getItem(FKEY) || '[]'); } catch (e) { return []; } };
+  const fadd = how => { try { const l = flog(); l.push({ ts: Date.now(), how }); localStorage.setItem(FKEY, JSON.stringify(l.slice(-30))); } catch (e) {} };
+  window.failLog = fadd;
+  const origKey = window.pinKey;
+  window.pinKey = async function (k) {
+    const before = pinFails, wait = pinWait, open = pinOpen;
+    const r = await origKey.apply(this, arguments);
+    if (open && (pinFails > before || pinWait !== wait)) fadd('pin');
+    if (open && !pinOpen) afterUnlock();
+    return r;
+  };
+  function afterUnlock() {
+    const seen = +(localStorage.getItem(FSEEN) || 0), n = flog().filter(x => x.ts > seen).length;
+    try { localStorage.setItem(FSEEN, String(Date.now())); } catch (e) {}
+    if (n) setTimeout(() => toast('⚠️ في ' + n + ' محاولة فتح غلط من آخر مرة — شوفها في «الحماية»'), 600);
+  }
+  window.afterUnlock = afterUnlock;
+  const fT = ts => new Date(ts).toLocaleString('ar-EG-u-nu-latn', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+  function protExtras() {
+    if (!hasLock()) return `<div class="psec"><div class="psec-h">⏱️ القفل التلقائي والخصوصية</div><div class="mut">فعّل «قفل التطبيق بـ PIN» أو «كلمة سر» الأول، وبعدها تقدر تختار القفل التلقائي وغطا قائمة التطبيقات.</div></div>`;
+    const p = prot(), l = flog().slice().reverse();
+    const opts = [[0, 'مش مفعّل'], [1, 'بعد دقيقة'], [3, 'بعد 3 دقايق'], [5, 'بعد 5 دقايق'], [10, 'بعد 10 دقايق']];
+    return `<div class="psec"><div class="psec-h">⏱️ القفل التلقائي والخصوصية</div>
+      <label for="protIdle">يتقفل لو التطبيق فضل مفتوح من غير ما تلمسه</label>
+      <select id="protIdle">${opts.map(o => `<option value="${o[0]}" ${+p.idle === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>
+      <label class="row" style="gap:8px;align-items:flex-start;margin-top:10px;cursor:pointer"><input type="checkbox" id="protCover" ${p.cover ? 'checked' : ''} style="width:auto;margin-top:3px"><span>غطّي التطبيق في قائمة «التطبيقات المفتوحة»<br><span class="mut" style="font-size:12.5px">بيظهر 🔒 بدل المبالغ لما تخرج من التطبيق. ده أقصى اللي المتصفح يسمح بيه؛ على بعض الموبايلات اللقطة ممكن تتاخد قبل الغطا.</span></span></label></div>
+      <div class="psec"><div class="psec-h">🚨 محاولات الفتح الغلط</div>
+      ${l.length ? l.slice(0, 10).map(x => `<div class="item"><span>${fT(x.ts)}</span><span class="mut">${x.how === 'bio' ? '🖐️ بصمة مش مطابقة' : '🔢 PIN غلط'}</span></div>`).join('') + `<button class="btn sec sm" data-act="failClear" style="margin-top:8px">مسح السجل</button>` : '<div class="mut">✅ مفيش محاولات فتح غلط.</div>'}</div>`;
+  }
+  const origProt = window.protectCard;
+  window.protectCard = function () { const h = origProt(); if (!h) return h; return h.replace(/<\/div>$/, protExtras() + '</div>'); };
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t) return;
+    if (t.id === 'protIdle') { protSet({ idle: +t.value }); lastAct = Date.now(); toast(+t.value ? '⏱️ هيتقفل بعد ' + t.value + ' دقيقة من غير استخدام' : 'القفل التلقائي اتلغى'); }
+    if (t.id === 'protCover') { protSet({ cover: t.checked }); toast(t.checked ? '🔒 الغطا متفعّل' : 'الغطا اتلغى'); }
+  });
+  A.failClear = () => window.bioGuard(() => askC('مسح سجل محاولات الفتح الغلط؟', () => { try { localStorage.removeItem(FKEY); } catch (e) {} render(); }, 'مسح'));
+
+  /* =====================================================================
+   * 9) صفحة «المزيد» متقسمة مجموعات
+   * ===================================================================== */
+  const GROUPS = [
+    ['👤 الحساب والشكل', ['m_حسابك', 'm_المظهر', 'm_آلةحاسبةعلمية']],
+    ['💰 الفلوس', ['types', 'limits', 'm_المحافظوالأرصدة', 'm_المواسموالمناسبات']],
+    ['🛡️ الحماية والنسخ', ['m_الحماية', 'm_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز']],
+    ['📲 التطبيق', ['m_التطبيقوالأوفلاين', 'm_التسجيلالصوتيمنغيرنت', 'm_التحديث']]
+  ];
+  const origMore = window.viewMore;
+  window.viewMore = function () {
+    const h = origMore.apply(this, arguments);
+    if (typeof calcPage !== 'undefined' && calcPage) return h;
+    const tp = document.createElement('template'); tp.innerHTML = h;
+    const accs = [...tp.content.querySelectorAll('.acc')];
+    if (!accs.length) return h;
+    const byId = new Map(accs.map(a => [(a.querySelector('[data-act="toggleDD"]') || {}).dataset ? a.querySelector('[data-act="toggleDD"]').dataset.id : '', a]));
+    const used = new Set();
+    let out = '';
+    GROUPS.forEach(g => {
+      const items = g[1].filter(id => byId.has(id)).map(id => { used.add(id); return byId.get(id).outerHTML; });
+      if (items.length) out += `<div class="mgrp">${g[0]}</div><div class="card" style="padding-top:2px;padding-bottom:2px">${items.join('')}</div>`;
+    });
+    const rest = accs.filter(a => !used.has(a.querySelector('[data-act="toggleDD"]').dataset.id) && !/m_إعادةضبط/.test(a.innerHTML.slice(0, 200)));
+    const reset = accs.find(a => a.querySelector('[data-act="toggleDD"]').dataset.id === 'm_إعادةضبط');
+    if (rest.length || reset) out += `<div class="mgrp">⚙️ أخرى</div><div class="card" style="padding-top:2px;padding-bottom:2px">${rest.concat(reset ? [reset] : []).map(a => a.outerHTML).join('')}</div>`;
+    const head = [...tp.content.children].filter(n => !n.classList.contains('card')).map(n => n.outerHTML).join('');
+    return head + out;
+  };
+
+  /* =====================================================================
+   * 10) نسخة كاملة بالصور (ملف واحد فيه البيانات + صور الفواتير)
+   * ===================================================================== */
+  const blobToURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
+  async function fullBackup() {
+    const raw = await rawData(), rc = {};
+    for (const id of RCPT) { try { const b = await rcGet(id); if (b) rc[id] = await blobToURL(b); } catch (e) {} }
+    const n = Object.keys(rc).length;
+    const txt = JSON.stringify({ masrofiFull: 1, at: Date.now(), data: raw, receipts: rc });
+    markBackup(); render();
+    await dl('masrofi-full-' + todayStr() + '.json', txt, 'application/json');
+    toast('📦 اتصدّرت نسخة كاملة' + (n ? ' (' + n + ' صورة)' : ''));
+  }
+  async function restoreReceipts(rc) {
+    let n = 0;
+    for (const [id, url] of Object.entries(rc || {})) {
+      if (!/^data:image\/(jpeg|png|webp);base64,/.test(url)) continue;
+      try { const b = await (await fetch(url)).blob(); await rcPut(id, b); n++; } catch (e) {}
+    }
+    return n;
+  }
+  const origImport = window.importText;
+  window.importText = function (txt) {
+    let o = null; try { o = JSON.parse(String(txt || '').replace(/^﻿/, '').trim()); } catch (e) {}
+    if (o && o.masrofiFull && typeof o.data === 'string') {
+      restoreReceipts(o.receipts).then(n => { if (n) { toast('🧾 رجعت ' + n + ' صورة فاتورة'); render(); } });
+      return origImport(o.data);
+    }
+    return origImport(txt);
+  };
+  A.fullBackup = guard(fullBackup);
+  const origMoreCards = window.viewMoreCards;
+  window.viewMoreCards = function () {
+    return origMoreCards().replace('<button class="btn sec" data-act="shareBackup">', `<button class="btn sec" data-act="fullBackup">📦 نسخة كاملة بالصور</button><button class="btn sec" data-act="shareBackup">`)
+      .replace('خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.', 'خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل. «📦 نسخة كاملة بالصور» فيها صور الفواتير كمان (الملف أكبر' + (CK ? '، والصور جواه مش مشفّرة' : '') + ').');
+  };
+
+  /* =====================================================================
+   * 11) الأرصدة في الرئيسية
+   * ===================================================================== */
+  const origHome = window.viewHome;
+  window.viewHome = function () {
+    const h = origHome.apply(this, arguments);
+    const tr = walletNames().filter(tracked);
+    if (!tr.length) return h;
+    const total = tr.reduce((a, n) => a + balance(n), 0);
+    const chips = tr.map(n => { const b = balance(n); return `<span class="wchip"><span class="mut">${esc(n)}</span> <b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${b < 0 ? '−' : ''}${fmt(Math.abs(b))}</b></span>`; }).join('');
+    const card = `<div class="card wcard" data-act="goWallets" role="button" tabindex="0" style="cursor:pointer"><div class="row between"><b>👛 معاك دلوقتي</b><b>${total < 0 ? '−' : ''}${fmt(Math.abs(total))} ${CUR}</b></div><div class="wchips">${chips}</div></div>`;
+    const i = h.indexOf('<div class="card"', 1);
+    return i > 0 ? h.slice(0, i) + card + h.slice(i) : card + h;
+  };
+  A.goWallets = () => { tab = 'more'; calcPage = false; openDD = 'm_المحافظوالأرصدة'; render(); scrollTo(0, 0); };
+  if (!document.getElementById('v23-css')) {
+    const st = document.createElement('style'); st.id = 'v23-css';
+    st.textContent = '.mgrp{font-weight:bold;font-size:14px;opacity:.75;margin:16px 6px 6px}.wchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.wchip{background:var(--soft,rgba(15,118,110,.08));border-radius:999px;padding:3px 10px;font-size:13px}';
+    document.head.appendChild(st);
+  }
+
   try { paintChrome(); } catch (e) {}
 })();
