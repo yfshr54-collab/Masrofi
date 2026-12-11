@@ -260,7 +260,6 @@
       if (inc) {
         const cs = rv.querySelector('select[data-rv="cat"]'); if (cs) cs.style.display = 'none';
         const nt = rv.querySelector('input[data-rv="note"]'); if (nt) nt.placeholder = 'نوع الدخل (المرتب، حوافز…)';
-        const ps = rv.querySelector('select[data-rv="pay"]'); if (ps && ps.options[0]) ps.options[0].textContent = 'بدون محفظة';
         rv.classList.add('rvinc');
       }
     });
@@ -279,7 +278,7 @@
   const origCommit = window.adCommit;
   window.adCommit = function (drafts, date) {
     const inc = drafts.filter(d => d.kind === 'income'), exp = drafts.filter(d => d.kind !== 'income');
-    inc.forEach(d => { const x = { id: uid(), month: date.slice(0, 7), date, label: (d.note || '').trim() || 'دخل', amount: d.amount }; if (d.pay) x.wallet = d.pay; S.income.push(x); });
+    inc.forEach(d => { const x = { id: uid(), month: date.slice(0, 7), date, label: (d.note || '').trim() || 'دخل', amount: d.amount, wallet: d.pay || ACC_BANK }; S.income.push(x); });
     const incMsg = inc.length ? '💰 اتسجل دخل ' + fmt2(sum(inc, 'amount')) : '';
     if (exp.length) { origCommit(exp, date); if (incMsg) setTimeout(() => toast(incMsg), 50); return; }
     if (!inc.length) return;
@@ -383,89 +382,6 @@
     if (!RCPT.has(x.id)) return h;
     return h.replace('<button class="btn sec sm" data-act="rowMenu"', `<button class="btn sec sm" data-act="rcView" data-id="${x.id}" aria-label="صورة الفاتورة">🧾</button><button class="btn sec sm" data-act="rowMenu"`);
   };
-
-  /* =====================================================================
-   * 6) المحافظ والأرصدة: رصيد لكل وسيلة دفع (كاش، فيزا، بنك، محفظة…) + تحويلات
-   *    الرصيد = الرصيد اللي حددته + الدخل الداخل عليها − المصاريف المدفوعة منها ± التحويلات
-   * ===================================================================== */
-  const W = () => { if (!S.wallets || typeof S.wallets !== 'object') S.wallets = {}; if (!Array.isArray(S.transfers)) S.transfers = []; return S.wallets; };
-  function flows(name) {
-    let f = 0;
-    S.expenses.forEach(e => { if (e.pay === name) f -= +e.amount || 0; });
-    S.income.forEach(x => { if (x.wallet === name) f += +x.amount || 0; });
-    (S.transfers || []).forEach(t => { if (t.to === name) f += +t.amount || 0; if (t.from === name) f -= +t.amount || 0; });
-    return f;
-  }
-  const tracked = name => !!(S.wallets && S.wallets[name]);
-  const balance = name => ((S.wallets && S.wallets[name] && +S.wallets[name].open) || 0) + flows(name);
-  window.walletBalance = balance;
-  const walletNames = () => { const s = new Set(payList()); Object.keys(S.wallets || {}).forEach(k => s.add(k)); return [...s]; };
-  const sgn = n => (n < 0 ? '−' : '') + fmt2(Math.abs(n)) + ' ' + CUR;
-
-  window.walletCard = function () {
-    const names = walletNames(), tr = names.filter(tracked), total = tr.reduce((a, n) => a + balance(n), 0);
-    const rows = names.map(n => {
-      const on = tracked(n), b = balance(n);
-      return `<div class="item"><span>${esc(n)}${on ? '' : ' <span class="mut" style="font-size:12px">(مش متتبّعة)</span>'}</span><span class="row">${on ? `<b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${sgn(b)}</b>` : ''}<button class="btn sec sm" data-act="wSet" data-id="${esc(n)}">${on ? '✎' : 'حدد الرصيد'}</button></span></div>`;
-    }).join('');
-    const last = (S.transfers || []).slice(-5).reverse().map(t => `<div class="item"><span class="mut">${esc(t.date)} • ${esc(t.from)} ← ${esc(t.to)}</span><span class="row"><b>${fmt2(t.amount)}</b><button class="btn bad sm" data-act="wTrDel" data-id="${t.id}" aria-label="حذف التحويل">✕</button></span></div>`).join('');
-    return `<div class="card"><h3>👛 المحافظ والأرصدة</h3>
-      <div class="mut" style="margin-bottom:8px">حدد رصيد كل محفظة دلوقتي، وبعد كده التطبيق بيحسبه لوحده: المصاريف بتتخصم من وسيلة الدفع بتاعتها، والدخل بيتضاف للمحفظة اللي تختارها.</div>
-      ${tr.length ? `<div class="item"><b>إجمالي اللي معاك</b><b>${sgn(total)}</b></div>` : ''}
-      ${rows}
-      <div class="row wrapx" style="margin-top:10px"><button class="btn sm" data-act="wTransfer" ${names.length < 2 ? 'disabled' : ''}>🔁 تحويل بين محفظتين</button><button class="btn sec sm" data-act="wAdd">+ محفظة جديدة</button></div>
-      ${last ? `<div class="mut" style="margin:12px 0 4px">آخر التحويلات</div>${last}` : ''}</div>`;
-  };
-  const num = v => { const n = typeof calcVal === 'function' ? calcVal(String(v)) : parseFloat(v); return isFinite(n) ? n : NaN; };
-  Object.assign(A, {
-    wSet(d) {
-      const n = d.id, on = tracked(n);
-      openForm('رصيد «' + n + '» دلوقتي', [{ k: 'bal', l: 'الرصيد الحالي (اكتب − لو بالسالب، زي كارت ائتمان)', t: 'text', v: on ? Math.round(balance(n) * 100) / 100 : '', ph: '0' }], o => {
-        const v = num(String(o.bal).replace('−', '-'));
-        if (!isFinite(v)) { toast('اكتب رقم صحيح'); return; }
-        W()[n] = { open: v - flows(n) }; save(); render(); toast('✅ اتحدد رصيد ' + n);
-      }, on ? '<button type="button" class="btn bad sm" id="wStop" style="margin-top:10px">إيقاف تتبّع المحفظة دي</button>' : '');
-      const st = document.getElementById('wStop');
-      if (st) st.onclick = () => { $('#dlg').close(); delete W()[n]; save(); render(); toast('اتوقف تتبّع ' + n); };
-      const inp = document.querySelector('#dform input[name="bal"]'); if (inp) { inp.setAttribute('inputmode', 'decimal'); inp.setAttribute('dir', 'ltr'); }
-    },
-    wAdd() {
-      openForm('محفظة أو حساب جديد', [{ k: 'name', l: 'الاسم (مثال: بنك مصر، فودافون كاش)' }, { k: 'bal', l: 'الرصيد الحالي', t: 'text', ph: '0', req: false }], o => {
-        const n = String(o.name || '').trim(); if (!n) return;
-        if (!payList().includes(n)) S.pays = payList().concat(n);
-        const v = num(String(o.bal || '0').replace('−', '-'));
-        W()[n] = { open: (isFinite(v) ? v : 0) - flows(n) }; save(); render(); toast('✅ اتضافت ' + n);
-      });
-    },
-    wTransfer() {
-      const ns = walletNames(), opts = ns.map(n => [n, n]);
-      openForm('تحويل بين محفظتين', [
-        { k: 'from', l: 'من', t: 'select', opts, v: ns[0] },
-        { k: 'to', l: 'إلى', t: 'select', opts, v: ns[1] },
-        { k: 'amount', l: 'المبلغ', t: 'number' },
-        { k: 'date', l: 'التاريخ', t: 'date', v: todayStr() }
-      ], o => {
-        if (o.from === o.to) { toast('اختار محفظتين مختلفتين'); return; }
-        if (!(o.amount > 0)) { toast('اكتب مبلغ صحيح'); return; }
-        W(); S.transfers.push({ id: uid(), date: o.date || todayStr(), from: o.from, to: o.to, amount: o.amount });
-        save(); render(); toast('🔁 اتحوّل ' + fmt2(o.amount) + ' من ' + o.from + ' لـ ' + o.to);
-      });
-    },
-    wTrDel(d) { askC('حذف التحويل ده؟', () => { S.transfers = (S.transfers || []).filter(t => t.id !== d.id); save(); render(); }, 'حذف'); },
-    // إضافة دخل: نفس الشكل + اختيار المحفظة اللي الفلوس دخلت عليها
-    addIncome() {
-      const ws = [['', 'بدون محفظة']].concat(walletNames().map(n => [n, n]));
-      openForm('إضافة دخل', [
-        { k: 'label', l: 'النوع', v: S.income.some(x => x.month === M) ? 'دخل إضافي' : 'المرتب' },
-        { k: 'amount', l: 'المبلغ', t: 'number' },
-        { k: 'wallet', l: 'دخل على أنهي محفظة؟', t: 'select', opts: ws, v: (UI && UI.lastIncW) || '' }
-      ], o => {
-        const x = { id: uid(), month: M, label: o.label || 'دخل', amount: o.amount };
-        if (o.wallet) { x.wallet = o.wallet; UI.lastIncW = o.wallet; saveUI(); }
-        S.income.push(x); save(); render();
-      });
-    }
-  });
 
   /* =====================================================================
    * 7) «🛡️ الحماية»: كلمة السر (التشفير) + قفل الـ PIN + البصمة في قائمة منسدلة واحدة
@@ -627,24 +543,9 @@
       .replace('خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.', 'خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل. «📦 نسخة كاملة بالصور» فيها صور الفواتير كمان (الملف أكبر' + (CK ? '، والصور جواه مش مشفّرة' : '') + ').');
   };
 
-  /* =====================================================================
-   * 11) الأرصدة في الرئيسية
-   * ===================================================================== */
-  const origHome = window.viewHome;
-  window.viewHome = function () {
-    const h = origHome.apply(this, arguments);
-    const tr = walletNames().filter(tracked);
-    if (!tr.length) return h;
-    const total = tr.reduce((a, n) => a + balance(n), 0);
-    const chips = tr.map(n => { const b = balance(n); return `<span class="wchip"><span class="mut">${esc(n)}</span> <b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${b < 0 ? '−' : ''}${fmt(Math.abs(b))}</b></span>`; }).join('');
-    const card = `<div class="card wcard" data-act="goWallets" role="button" tabindex="0" style="cursor:pointer"><div class="row between"><b>👛 معاك دلوقتي</b><b>${total < 0 ? '−' : ''}${fmt(Math.abs(total))} ${CUR}</b></div><div class="wchips">${chips}</div></div>`;
-    const i = h.indexOf('<div class="card"', 1);
-    return i > 0 ? h.slice(0, i) + card + h.slice(i) : card + h;
-  };
-  A.goWallets = () => { tab = 'more'; calcPage = false; openDD = 'm_المحافظوالأرصدة'; render(); scrollTo(0, 0); };
   if (!document.getElementById('v23-css')) {
     const st = document.createElement('style'); st.id = 'v23-css';
-    st.textContent = '.mgrp{font-weight:bold;font-size:14px;opacity:.75;margin:16px 6px 6px}.wchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.wchip{background:var(--soft,rgba(15,118,110,.08));border-radius:999px;padding:3px 10px;font-size:13px}';
+    st.textContent = '.mgrp{font-weight:bold;font-size:14px;opacity:.75;margin:16px 6px 6px}';
     document.head.appendChild(st);
   }
 

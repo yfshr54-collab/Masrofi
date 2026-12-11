@@ -2,7 +2,7 @@
 (() => {
   /* ---------- الرئيسية: «الفاضل معايا» بس، والباقي المستخدم يختاره ---------- */
   const CARDS = [
-    ['summary', '🧾 ملخص الشهر بالتفصيل'], ['wallets', '👛 المحافظ والأرصدة'], ['daily', '📅 تقدر تصرف كام في اليوم'],
+    ['summary', '🧾 ملخص الشهر بالتفصيل'], ['daily', '📅 تقدر تصرف كام في اليوم'],
     ['forecast', '🔮 توقع آخر الشهر'], ['season', '🌙 المواسم'], ['income', '💵 الدخل'], ['donut', '🍩 المصاريف حسب النوع'],
     ['history', '📈 آخر 6 شهور'], ['debts', '💳 الديون'], ['goals', '🎯 المدخرات'], ['tips', '💡 الملاحظات']
   ];
@@ -10,7 +10,6 @@
 
   // بنعرف نوع كل كارت من عنوانه، واللي مش معروف (تنبيهات مهمة) بيفضل ظاهر
   function kind(el) {
-    if (el.classList.contains('wcard')) return 'wallets';
     const h = (el.querySelector('h3') || {}).textContent || '';
     if (el.classList.contains('call')) return /^\s*📅/.test(el.textContent) ? 'daily' : null;
     if (h.startsWith('ملخص')) return 'summary';
@@ -25,11 +24,15 @@
     const t = document.createElement('template');
     t.innerHTML = origHome.apply(this, arguments);
     const keep = [...t.content.children].filter(el => { const k = kind(el); return !k || shown()[k]; });
+    const total = accTotal(), due = c.fixedDue + c.debtDue + c.saveDue;
+    const rows = accNames().map(n => { const b = walletBalance(n); return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;text-align:start"><span>${esc(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`; }).join('');
+    const setup = accNeedsSetup() ? '<div class="call" style="text-align:start">👋 اكتب الفلوس اللي معاك دلوقتي في كل حساب (مرة واحدة)، وبعدها التطبيق بيحسب لوحده.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="accSetup">✎ ظبط الأرصدة</button></div></div>' : '';
     const hero = `<div class="card" id="hcash" style="text-align:center">
-      <div class="mut">الفاضل معايا — ${mName(M)}</div>
-      <div style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${c.cash < 0 ? 'bad' : 'ok'})">${c.cash < 0 ? '−' : ''}${fmt(Math.abs(c.cash))} <span style="font-size:18px">${CUR}</span></div>
-      <div class="mut">بعد التزامات الشهر: <b>${c.free < 0 ? '−' : ''}${money(Math.abs(c.free))}</b></div>
-      <div class="row" style="justify-content:center;margin-top:12px"><button class="btn sm" data-act="addIncome">+ دخل</button><button class="btn sec sm" data-act="shareMonth">📤 ملخص الشهر</button></div></div>`;
+      <div class="mut">إجمالي فلوسي دلوقتي</div>
+      <div id="htotal" style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${total < 0 ? 'bad' : 'ok'})">${total < 0 ? '−' : ''}${fmt(Math.abs(total))} <span style="font-size:18px">${CUR}</span></div>
+      ${M === CURM && due > 0 ? `<div class="mut">بعد التزامات الشهر: <b>${accMoney(total - due)}</b></div>` : ''}
+      ${setup}<div style="margin-top:8px">${rows}</div>
+      <div class="row wrapx" style="justify-content:center;margin-top:12px"><button class="btn sm" data-act="addIncome">+ دخل</button><button class="btn sec sm" data-act="wTransfer">🔁 تحويل</button><button class="btn sec sm" data-act="shareMonth">📤 ملخص الشهر</button></div></div>`;
     return hero + keep.map(el => el.outerHTML).join('') +
       '<div style="text-align:center;margin:4px 0 16px"><button class="btn sec sm" data-act="homeCfg">⚙️ تخصيص الرئيسية</button></div>';
   };
@@ -41,7 +44,7 @@
 
   A.homeCfg = () => {
     const f = $('#dform');
-    f.innerHTML = '<h2 style="margin-top:0">⚙️ تخصيص الرئيسية</h2><div class="mut" style="margin-bottom:6px">«الفاضل معايا» ظاهر دايماً. علّم على اللي عايز تشوفه معاه.</div>' +
+    f.innerHTML = '<h2 style="margin-top:0">⚙️ تخصيص الرئيسية</h2><div class="mut" style="margin-bottom:6px">«إجمالي فلوسي» وأرصدة الحسابات ظاهرين دايماً. علّم على اللي عايز تشوفه معاه.</div>' +
       CARDS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx);padding:7px 0;margin:0"><input type="checkbox" name="${k}" style="width:20px;height:20px;flex:none" ${shown()[k] ? 'checked' : ''}> ${l}</label>`).join('') +
       '<div class="row" style="margin-top:12px"><button class="btn" style="flex:1">حفظ</button><button type="button" class="btn sec" id="dcancel">إلغاء</button></div>';
     f.onsubmit = e => {
@@ -64,7 +67,7 @@
     x.fillStyle = '#f3f6f6'; x.fillRect(0, 0, W, cv.height);
     x.fillStyle = '#0f766e'; x.fillRect(0, 0, W, 300);
     text('ملخص ' + mName(M), W / 2, 110, 56, '#fff', 'center', true);
-    text('الفاضل معايا', W / 2, 180, 34, '#ccfbf1', 'center');
+    text('الفاضل من دخل الشهر', W / 2, 180, 34, '#ccfbf1', 'center');
     text((c.cash < 0 ? '−' : '') + money(Math.abs(c.cash)), W / 2, 262, 72, '#fff', 'center', true);
     let y = 345;
     for (const [label, v] of [['الدخل', c.income], ['المصروفات', c.spent], ['سداد ديون', c.debtPaid], ['ادخار', c.saveNow]]) {
@@ -122,7 +125,7 @@
     try { sessionStorage.removeItem(SHARE); } catch (e) {}
     const r = parseSms(text);
     if (r.err) { openAdd({ tab: 'text' }); const box = $('#tTxt'); if (box) box.value = text; toast('راجع النص واكتب المبلغ'); return; }
-    openAdd({ tab: 'manual', date: r.date || todayStr(), fill: { amount: r.amount, cat: r.cat || (S.cats.find(k => k.name === "أخرى") || S.cats[S.cats.length - 1]).id, note: r.note } });
+    openAdd({ tab: 'manual', date: r.date || todayStr(), fill: { pay: ACC_BANK, amount: r.amount, cat: r.cat || (S.cats.find(k => k.name === "أخرى") || S.cats[S.cats.length - 1]).id, note: r.note } });
     toast(r.income ? '⚠️ الرسالة دي شكلها إيداع مش مصروف، راجعها' : 'راجع البيانات وبعدين دوس «إضافة»');
   }
   setTimeout(takeShared, 700);

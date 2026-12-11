@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.4.0';
-const NOTES = 'رئيسية أبسط تختار كروتها، ملخص الشهر كصورة للواتساب، ومشاركة رسالة البنك للتطبيق، والتطبيق بيدوّر على التحديثات لوحده.';
+const VERSION = 'v2.5.0';
+const NOTES = 'أرصدة مستقلة لكاش و Instapay و Vodafone Cash، إجمالي فلوسك في الرئيسية، الدخل بيروح Instapay، وكل مصروف أو تحويل بيتخصم من حسابه. بياناتك القديمة زي ما هي.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -25,6 +25,7 @@ const CORE_FILES = [
   './extras.js',
   './features.js',
   './back.js',
+  './accounts.js',
   './home.js',
   './asr-worker.js',
   './fonts/amiri.css',
