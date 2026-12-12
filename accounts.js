@@ -19,6 +19,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     (s.income || []).forEach(x => add(x.wallet, +x.amount, x.date || (x.month ? x.month + '-01' : ''), '💰 ' + (x.label || 'دخل'), { inc: x.id }));
     (s.debts || []).forEach(d => (d.pays || []).forEach(p => add(p.pay, -p.amount, p.date, '💳 سداد ' + (d.title || 'دين'))));
     (s.goals || []).forEach(g => (g.contribs || []).forEach(p => add(p.pay, -p.amount, p.date, '🎯 تحويش ' + (g.name || ''))));
+    (s.adjust || []).forEach(a => add(a.acc, a.amount, a.date, '⚖️ تسوية ' + (a.note || 'مطابقة الرصيد'), { adj: a.id }));
     (s.transfers || []).forEach(t => {
       add(t.from, -t.amount, t.date, '🔁 تحويل إلى ' + t.to, { tr: t.id });
       add(t.to, +t.amount, t.date, '🔁 تحويل من ' + t.from, { tr: t.id });
@@ -114,16 +115,42 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     accLog(d) {
       const n = d.id, names = accNames();
       const list = moves(S).filter(m => m.acc === n).sort((a, b) => b.date.localeCompare(a.date));
-      const rows = list.slice(0, 60).map(m => `<div class="item"><span><span class="mut">${esc(m.date)}</span> ${esc(m.label)}${m.ref && m.ref.inc ? `<select data-incacc="${esc(m.ref.inc)}" data-from="${esc(n)}" aria-label="الحساب اللي دخل عليه" style="display:block;width:auto;padding:4px 8px;margin-top:4px;font-size:13px">${names.map(x => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</span><b style="color:var(--${m.amt < 0 ? 'bad' : 'ok'});white-space:nowrap">${m.amt < 0 ? '−' : '+'}${fmt2(Math.abs(m.amt))}</b></div>`).join('');
+      const rows = list.slice(0, 60).map(m => `<div class="item"><span><span class="mut">${esc(m.date)}</span> ${esc(m.label)}${m.ref && m.ref.inc ? `<select data-incacc="${esc(m.ref.inc)}" data-from="${esc(n)}" aria-label="الحساب اللي دخل عليه" style="display:block;width:auto;padding:4px 8px;margin-top:4px;font-size:13px">${names.map(x => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</span><span class="row"><b style="color:var(--${m.amt < 0 ? 'bad' : 'ok'});white-space:nowrap">${m.amt < 0 ? '−' : '+'}${fmt2(Math.abs(m.amt))}</b>${m.ref && m.ref.adj ? `<button type="button" class="btn bad sm" data-act="adjDel" data-id="${esc(m.ref.adj)}" data-acc="${esc(n)}" aria-label="إلغاء التسوية">✕</button>` : ''}</span></div>`).join('');
       const removable = !ACC_MAIN.includes(n) && !list.length && !walletBalance(n);
       const f = $('#dform');
       f.innerHTML = `<h2 style="margin-top:0">${esc(n)}</h2><div class="item"><b>الرصيد دلوقتي</b><b>${accMoney(walletBalance(n))}</b></div>
         <div style="max-height:45vh;overflow:auto">${rows || '<div class="mut" style="padding:10px 0">لسه مفيش حركات على الحساب ده.</div>'}</div>
-        <div class="row wrapx" style="margin-top:12px"><button type="button" class="btn sm" data-act="accBal" data-id="${esc(n)}">✎ ظبط الرصيد</button>${removable ? `<button type="button" class="btn bad sm" data-act="accDel" data-id="${esc(n)}">حذف الحساب</button>` : ''}<button type="button" class="btn sec sm" id="dcancel">قفل</button></div>`;
+        <div class="row wrapx" style="margin-top:12px"><button type="button" class="btn sm" data-act="accRec" data-id="${esc(n)}">⚖️ مطابقة الرصيد</button><button type="button" class="btn sec sm" data-act="accBal" data-id="${esc(n)}">✎ ظبط الرصيد</button>${removable ? `<button type="button" class="btn bad sm" data-act="accDel" data-id="${esc(n)}">حذف الحساب</button>` : ''}<button type="button" class="btn sec sm" id="dcancel">قفل</button></div>`;
       f.onsubmit = e => e.preventDefault();
       $('#dcancel').onclick = () => $('#dlg').close();
       if (!$('#dlg').open) $('#dlg').showModal();
     },
+    accRec(d) {
+      const n = d.id, calcB = walletBalance(n), f = $('#dform');
+      f.innerHTML = `<h2 style="margin-top:0">⚖️ مطابقة رصيد «${esc(n)}»</h2><div class="item"><span>التطبيق حاسب</span><b>${accMoney(calcB)}</b></div>
+        <label for="rcAct">الرصيد الفعلي اللي معاك دلوقتي</label><input id="rcAct" type="text" inputmode="decimal" dir="ltr" placeholder="${calcB}" autocomplete="off">
+        <div id="rcDiff" class="mut" style="margin:10px 0;min-height:22px"></div>
+        <div class="row wrapx"><button type="button" class="btn" id="rcAdj" hidden>سجّل تسوية</button><button type="button" class="btn sec" id="rcAlt" hidden></button><button type="button" class="btn sec" id="dcancel">إلغاء</button></div>
+        <div class="mut" style="margin-top:8px;font-size:12.5px">التسوية بتصحّح الرصيد وبتظهر في حركات الحساب، ومش بتتحسب مصروف ولا دخل.</div>`;
+      f.onsubmit = e => e.preventDefault();
+      let diff = 0; const inp = $('#rcAct');
+      inp.oninput = () => {
+        const v = num(inp.value); diff = isFinite(v) ? r2(v - calcB) : 0;
+        $('#rcDiff').innerHTML = !inp.value.trim() || !isFinite(v) ? '' : diff === 0 ? '✅ مطابق، مفيش فرق' : `الفرق: <b style="color:var(--${diff < 0 ? 'bad' : 'ok'})">${diff < 0 ? '−' : '+'}${fmt2(Math.abs(diff))}</b> ${diff < 0 ? '(الفعلي أقل)' : '(الفعلي أكتر)'}`;
+        $('#rcAdj').hidden = !diff; $('#rcAlt').hidden = !diff; $('#rcAlt').textContent = diff < 0 ? 'سجّله كمصروف غير مسجّل' : 'سجّله كدخل';
+      };
+      $('#rcAdj').onclick = () => { if (!Array.isArray(S.adjust)) S.adjust = []; S.adjust.push({ id: uid(), date: todayStr(), acc: n, amount: diff }); $('#dlg').close(); done('⚖️ اتسجلت تسوية ' + (diff < 0 ? '−' : '+') + fmt2(Math.abs(diff)) + ' على ' + n); };
+      $('#rcAlt').onclick = () => {
+        const date = todayStr();
+        if (diff < 0) { const oc = S.cats.find(k => /اخر/.test(normAr(k.name))) || S.cats[S.cats.length - 1]; S.expenses.push({ id: uid(), amount: -diff, cat: oc.id, date, note: 'فرق مطابقة الرصيد', pay: n }); }
+        else S.income.push({ id: uid(), month: date.slice(0, 7), date, label: 'فرق مطابقة الرصيد', amount: diff, wallet: n });
+        $('#dlg').close(); done('✅ اتسجل الفرق على ' + n);
+      };
+      $('#dcancel').onclick = () => $('#dlg').close();
+      if (!$('#dlg').open) $('#dlg').showModal();
+      setTimeout(() => inp.focus(), 50);
+    },
+    adjDel(d) { S.adjust = (S.adjust || []).filter(a => a.id !== d.id); save(); render(); A.accLog({ id: d.acc }); toast('اتلغت التسوية'); },
     accDel(d) {
       const n = d.id; $('#dlg').close();
       delete (S.wallets || {})[n];

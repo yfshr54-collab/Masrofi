@@ -23,7 +23,7 @@ const {launch,prep}=require('./common');
   await touch('touchEnd');await p.waitForTimeout(400);
   const t1=await titles();console.log(t1);
   eq('الكارت اتحرك',t1[1]!==t0[1]&&t1.length===t0.length&&[...t1].sort().join()===[...t0].sort().join(),true);
-  eq('اتحفظ',await p.evaluate(()=>UI.order.home.length),t0.length);
+  eq('اتحفظ',await p.evaluate(()=>S.layout.order.home.length),t0.length);
   await p.reload();await prep(p);
   eq('بعد إعادة الفتح',await titles(),t1);
   // سحب لفوق في شاشة تانية (الشهري)

@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.6.0';
-const NOTES = 'ترتيب الكروت على كيفك: اضغط ضغطة مطولة على أي كارت واسحبه لفوق أو تحت، والترتيب بيتحفظ لكل شاشة.';
+const VERSION = 'v2.7.0';
+const NOTES = 'ترتيب الكروت بمقبض أو ضغطة مطولة، إخفاء أي كارت، ترتيب الحسابات والأنواع والأزرار، سحب المصروف للتعديل أو المسح مع تراجع، ومطابقة رصيد الحساب.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -28,6 +28,7 @@ const CORE_FILES = [
   './accounts.js',
   './home.js',
   './reorder.js',
+  './swipe.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',
