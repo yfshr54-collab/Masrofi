@@ -7,6 +7,7 @@ const srv=http.createServer((q,r)=>{let u=q.url.split('?')[0];if(u.endsWith('/')
   await new Promise(r=>srv.listen(8091,r));
   const {ctx,p,logs}=await launch({dir:fs.mkdtempSync('/tmp/mz-updp-')});
   await p.goto('http://127.0.0.1:8091/Masrofi/');await p.evaluate(()=>navigator.serviceWorker.ready);await p.reload();await prep(p);
+  await p.evaluate(()=>localStorage.setItem('masrofi_logseen',JSON.stringify(CHANGELOG.map(e=>e.v))));await p.reload();await prep(p);
   await p.waitForTimeout(4000);
   const dots=()=>p.locator('#morebtn .updot').count();
   console.log('before release, dot:',await dots());

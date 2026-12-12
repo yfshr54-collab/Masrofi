@@ -15,8 +15,8 @@ const {launch,prep}=require('./common');
   await p.screenshot({path:'/tmp/mz-h2.png'});await p.click('#dcancel');
   // مشاركة رسالة بنك: POST زي ما أندرويد بيعملها
   await p.evaluate(()=>{const f=document.createElement('form');f.method='POST';f.action='share-target';f.innerHTML='<input name="text" value="تم خصم 250.50 جنيه من بطاقتك عند CARREFOUR بتاريخ 09/12/2026 الرصيد المتاح 9000 جنيه">';document.body.appendChild(f);f.submit()});
-  await p.waitForSelector('#addscr #eAmt',{timeout:10000});
-  console.log('shared sms ->',await p.inputValue('#eAmt'),await p.inputValue('#eNote'),await p.inputValue('#eDate'),'url',p.url().replace(U,'./'),'saved',await p.evaluate(()=>S.expenses.length));
+  await p.waitForSelector('#smsOk',{timeout:10000});
+  console.log('shared sms ->',await p.inputValue('#dform [name=amount]'),await p.inputValue('#dform [name=note]'),await p.inputValue('#dform [name=date]'),'url',p.url().replace(U,'./'),'saved',await p.evaluate(()=>S.expenses.length));
   await p.screenshot({path:'/tmp/mz-h3.png'});
   console.log('console',JSON.stringify(logs));await ctx.close();
 })();

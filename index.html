@@ -2594,6 +2594,7 @@ function mergeAll(I){
   Object.entries(I.wallets||{}).forEach(([k,v])=>{if(BADK.has(k))return;const c=R.wallets[k];if(!c||(c.auto&&!v.auto)){R.wallets[k]=clone(v);bump(st,'wallets','upd')}});
   if(Array.isArray(I.pays)){const p=[...new Set((R.pays&&R.pays.length?R.pays:DEFPAYS).concat(I.pays))];if(p.length>DEFPAYS.length)R.pays=p}
   if(I.accSet)R.accSet=true;
+  if(I.sms&&typeof I.sms==='object'){if(!R.sms||typeof R.sms!=='object')R.sms={};if(!R.sms.seen)R.sms.seen={};if(!R.sms.map)R.sms.map={};Object.entries(I.sms.seen||{}).forEach(([k,v])=>{if(!BADK.has(k)&&!(k in R.sms.seen))R.sms.seen[k]=v});Object.entries(I.sms.map||{}).forEach(([k,v])=>{if(!BADK.has(k)&&!(k in R.sms.map))R.sms.map[k]=v})}
   if(!Array.isArray(R.adjust))R.adjust=[];
   (I.adjust||[]).forEach(a=>{if(!a||!a.id)return;if(R.adjust.some(x=>x.id===a.id))bump(st,'adjust','dup');else{R.adjust.push(clone(a));bump(st,'adjust','add')}});
   if(I.layout&&typeof I.layout==='object'){if(!R.layout||typeof R.layout!=='object')R.layout={};['order','hide'].forEach(g=>{const ig=I.layout[g];if(!ig||typeof ig!=='object')return;if(!R.layout[g])R.layout[g]={};Object.keys(ig).forEach(t=>{if(!BADK.has(t)&&R.layout[g][t]===undefined&&Array.isArray(ig[t])){R.layout[g][t]=ig[t].slice();bump(st,'layout','add')}})});if(I.layout.mig)R.layout.mig=1}
@@ -2609,7 +2610,7 @@ function mergeAll(I){
   if(!R.profile||typeof R.profile!=='object')R.profile={name:'',photo:''};
   if(!R.profile.name&&ip.name){R.profile.name=String(ip.name).slice(0,40);bump(st,'profile','upd')}
   if(!R.profile.photo&&okPhoto(ip.photo)){R.profile.photo=ip.photo;bump(st,'profile','upd')}
-  const known=new Set(['cats','income','expenses','fixed','goals','debts','quick','dayLimit','profile','v2','wallets','transfers','pays','accV','accSet','adjust','layout']);
+  const known=new Set(['cats','income','expenses','fixed','goals','debts','quick','dayLimit','profile','v2','wallets','transfers','pays','accV','accSet','adjust','layout','sms']);
   Object.keys(I).forEach(k=>{if(BADK.has(k)||known.has(k)||R[k]!==undefined)return;R[k]=clone(I[k]);bump(st,'other','add')});
   return{R,st,cf};
 }
@@ -2894,5 +2895,9 @@ Object.assign(A,{
 <script src="back.js"></script>
 <script src="reorder.js"></script>
 <script src="swipe.js"></script>
+<script src="privacy.js"></script>
+<script src="changelog.js"></script>
+<script src="updates.js"></script>
+<script src="sms.js"></script>
 </body>
 </html>

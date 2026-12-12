@@ -32,7 +32,7 @@
       <div id="htotal" style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${total < 0 ? 'bad' : 'ok'})">${total < 0 ? '−' : ''}${fmt(Math.abs(total))} <span style="font-size:18px">${CUR}</span></div>
       ${M === CURM && due > 0 ? `<div class="mut">بعد التزامات الشهر: <b>${accMoney(total - due)}</b></div>` : ''}
       ${setup}<div style="margin-top:8px">${rows}</div>
-      <div class="row wrapx" style="justify-content:center;margin-top:12px"><button class="btn sm" data-act="addIncome">+ دخل</button><button class="btn sec sm" data-act="wTransfer">🔁 تحويل</button><button class="btn sec sm" data-act="shareMonth">📤 ملخص الشهر</button></div></div>`;
+      <div class="row wrapx" style="justify-content:center;margin-top:12px"><button class="btn sm" data-act="addIncome">+ دخل</button><button class="btn sec sm" data-act="wTransfer">🔁 تحويل</button><button class="btn sec sm" data-act="smsPaste">📩 رسالة بنك</button><button class="btn sec sm" data-act="shareMonth">📤 ملخص الشهر</button></div></div>`;
     return hero + keep.map(el => el.outerHTML).join('') +
       '<div style="text-align:center;margin:4px 0 16px"><button class="btn sec sm" data-act="homeCfg">⚙️ تخصيص الرئيسية</button></div>';
   };
@@ -58,6 +58,10 @@
 
   /* ---------- ملخص الشهر كصورة ---------- */
   function drawSummary() {
+    const hid = HIDEAMT; HIDEAMT = false;
+    try { return drawSummary0(); } finally { HIDEAMT = hid; }
+  }
+  function drawSummary0() {
     const c = calc(M), W = 1080;
     const byCat = Object.entries(c.byCat).sort((a, b) => b[1] - a[1]).slice(0, 5);
     const cv = document.createElement('canvas');
@@ -123,10 +127,7 @@
     // نستنى فتح القفل وتحميل البيانات وقفل أي نافذة
     if (LOCKED || LOADING || pinOpen || $('#dlg').open) { setTimeout(takeShared, 500); return; }
     try { sessionStorage.removeItem(SHARE); } catch (e) {}
-    const r = parseSms(text);
-    if (r.err) { openAdd({ tab: 'text' }); const box = $('#tTxt'); if (box) box.value = text; toast('راجع النص واكتب المبلغ'); return; }
-    openAdd({ tab: 'manual', date: r.date || todayStr(), fill: { pay: ACC_BANK, amount: r.amount, cat: r.cat || (S.cats.find(k => k.name === "أخرى") || S.cats[S.cats.length - 1]).id, note: r.note } });
-    toast(r.income ? '⚠️ الرسالة دي شكلها إيداع مش مصروف، راجعها' : 'راجع البيانات وبعدين دوس «إضافة»');
+    smsIncoming(text);
   }
   setTimeout(takeShared, 700);
   addEventListener('hashchange', () => { if (location.hash.startsWith('#share=')) location.reload(); });
