@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.8.1';
-const NOTES = 'إعداد جديد في «المزيد ← 👁️ عرض المبالغ»: تختار المبالغ تظهر ولا تتخفى تلقائيًا عند فتح التطبيق، وزرار العين فاضل للتحكم اليدوي.';
+const VERSION = 'v2.9.0';
+const NOTES = 'ميزانية شهرية لكل نوع بتنبيه عند 80% و100%، وإشعارات على الموبايل لمواعيد الثابت وتذكير آخر اليوم، وتسجيل المصاريف الثابتة تلقائيًا في ميعادها.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -33,6 +33,8 @@ const CORE_FILES = [
   './changelog.js',
   './updates.js',
   './sms.js',
+  './budget.js',
+  './notify.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',
@@ -100,6 +102,8 @@ self.addEventListener('message', event => {
       const ready = !!(await (await caches.open(CORE_CACHE)).match('./index.html'));
       reply({ type: 'sw-version', version: VERSION, notes: NOTES, approved: approvedMem || await readApproved(), ready });
     })());
+  } else if (d && d.type === 'notif-check') {
+    event.waitUntil(notifCheck(!!d.quiet).then(due => reply({ type: 'notif-due', due, quiet: !!d.quiet })));
   } else if (d && d.type === 'approve' && d.version === VERSION) {
     // المستخدم وافق على التحديث
     event.waitUntil((async () => {
@@ -109,6 +113,37 @@ self.addEventListener('message', event => {
       reply({ type: 'approved', version: VERSION });
     })());
   }
+});
+
+/* الإشعارات: التطبيق بيكتب التذكيرات الجاية (من غير مبالغ) في META_CACHE، وهنا بنعرض اللي جه ميعاده.
+ * quiet = التطبيق مفتوح قدام المستخدم: بنعلّم عليها بس والصفحة بتعرضها جواها. */
+const NOTIF_Q = './__notif_queue', NOTIF_SHOWN = './__notif_shown';
+async function notifCheck(quiet) {
+  const m = await caches.open(META_CACHE);
+  const r = await m.match(NOTIF_Q); if (!r) return [];
+  let q = []; try { q = (await r.json()).q || []; } catch (e) {}
+  const sr = await m.match(NOTIF_SHOWN); let shown = [];
+  if (sr) { try { shown = await sr.json(); } catch (e) {} }
+  const now = Date.now(), due = q.filter(x => x.at <= now && now < x.until && !shown.includes(x.id));
+  if (!due.length) return [];
+  const can = self.Notification && Notification.permission === 'granted';
+  if (!quiet && can) for (const x of due) {
+    try { await self.registration.showNotification(x.title, { body: x.body, tag: x.id, lang: 'ar', dir: 'rtl', icon: './icons/icon-192.png', badge: './icons/icon-192.png', data: { url: './' } }); } catch (e) {}
+  }
+  shown = shown.concat(due.map(x => x.id)).slice(-300);
+  await m.put(NOTIF_SHOWN, new Response(JSON.stringify(shown), { headers: { 'Content-Type': 'application/json' } }));
+  return due;
+}
+self.addEventListener('periodicsync', event => {
+  if (event.tag === 'masrofi-reminders') event.waitUntil(notifCheck(false));
+});
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (all.length) return all[0].focus();
+    return self.clients.openWindow('./');
+  })());
 });
 
 // الصفحة: من كاش النسخة المعتمدة دايماً (التطبيق ما يتغيرش لوحده)، ولو مش موجودة من الشبكة

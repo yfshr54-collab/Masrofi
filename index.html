@@ -938,7 +938,7 @@ function viewMonth(c){
     h+=compareCard('مقارنة بالشهر اللي فات',daily(first,M+'-'+pad(passed)),daily(pm+'-01',pm+'-'+pad(upto)),mName(M),mName(pm),running?`المقارنة من يوم 1 لـ ${passed} في ${mName(M)}، ومن 1 لـ ${upto} في ${mName(pm)}.`:'');
   }
   const lim=S.cats.filter(k=>k.limit>0);
-  if(lim.length)h+=`<div class="card"><h3>🚦 حدود الأنواع الشهرية (شاملة الثابتة)</h3>${lim.map(k=>{const v=c.byCat[k.id]||0,p=v/k.limit*100;return`<div style="margin-bottom:8px"><div class="row between"><span>${k.icon} ${esc(k.name)}</span><span class="${p>100?'bad':'mut'}">${fmt(v)} / ${fmt(k.limit)}</span></div>${prog(p,p>100?'var(--bad)':p>80?'var(--warn)':'var(--ok)')}</div>`}).join('')}</div>`;
+  h+=`<div class="card"><div class="row between"><h3>🚦 ميزانيات الأنواع (شاملة الثابتة)</h3><button class="btn sec sm" data-act="budgetsEdit">${lim.length?'✎ تعديل':'+ حدد'}</button></div>${lim.length?(window.budgetRows?budgetRows(M).map(budgetRowHtml).join(''):''):'<div class="mut">حدد أقصى مبلغ لكل نوع في الشهر (أكل، مواصلات...) والتطبيق هينبهك لما توصل 80% ولما تعدّيه.</div>'}</div>`;
   const weeks=[];for(let w=weekStart(first);w<=last;w=addD(w,7)){const a=w<first?first:w,e=addD(w,6),b=e>last?last:e;weeks.push({a,b,t:sum(list.filter(x=>x.date>=a&&x.date<=b),'amount')})}
   const wmax=Math.max(1,...weeks.map(w=>w.t));
   h+=`<div class="card"><h3>🗓️ ملخص الأسابيع</h3>${weeks.map((w,i)=>`<div style="margin-bottom:8px"><div class="row between"><button class="link" data-act="goWeek" data-id="${w.a}">الأسبوع ${i+1} (${+w.a.slice(8)} - ${+w.b.slice(8)})</button><b>${fmt(w.t)}</b></div>${prog(w.t/wmax*100)}</div>`).join('')}</div>`;
@@ -965,7 +965,7 @@ function viewFixed(c){
   ${c.income?`<div class="mut" style="margin-top:8px">بتاخد ${Math.round(c.fixedTotal/c.income*100)}% من دخلك الشهر ده.</div>`:''}</div>
   <div class="card"><h3>قائمة الشهر</h3>`;
   c.fixedList.forEach(x=>{const f=x.f,k=catOf(f.cat);const left=f.end?mdiff(M,f.end):null;
-    h+=`<div class="item"><span>${k.icon} <b>${esc(f.name)}</b><br><span class="mut">يوم ${f.day} • ${f.end?(left>0?'باقي '+left+' شهر بعد ده':'آخر قسط'):'مستمر'}</span></span><span class="row"><b>${fmt(f.amount)}</b>${x.paid?'<span class="tag ok">✅ اتدفع</span>':`<button class="btn sm" data-act="payFixed" data-id="${f.id}">دفعت</button>`}<button class="btn sec sm" data-act="editFixed" data-id="${f.id}">✎</button><button class="btn bad sm" data-act="delFixed" data-id="${f.id}">✕</button></span></div>`});
+    h+=`<div class="item"><span>${k.icon} <b>${esc(f.name)}</b><br><span class="mut">يوم ${f.day} • ${f.auto?'🔁 تلقائي من '+esc(f.pay||'')+' • ':''}${f.end?(left>0?'باقي '+left+' شهر بعد ده':'آخر قسط'):'مستمر'}</span></span><span class="row"><b>${fmt(f.amount)}</b>${x.paid?'<span class="tag ok">✅ اتدفع</span>':`<button class="btn sm" data-act="payFixed" data-id="${f.id}">دفعت</button>`}<button class="btn sec sm" data-act="editFixed" data-id="${f.id}">✎</button><button class="btn bad sm" data-act="delFixed" data-id="${f.id}">✕</button></span></div>`});
   h+='</div>';
   const fut=Array.from({length:6},(_,i)=>{const m=addM(M,i);return{l:MN[+m.slice(5)-1].slice(0,4),v:[sum(S.fixed.filter(f=>f.start<=m&&(!f.end||f.end>=m)),'amount')]}});
   h+=`<div class="card"><h3>📊 الثابت في الـ 6 شهور الجاية</h3>${bars(fut,['#6366f1'])}<div class="mut">لو نزل في شهر معين يبقى قسط خلص.</div></div>`;
@@ -1030,7 +1030,7 @@ function catDrops(){
   const drop=(id,title,body)=>{const open=openDD===id;return`<div class="acc${open?' open':''}"><button type="button" class="acc-h" data-act="toggleDD" data-id="${id}" aria-expanded="${open}"><span class="acc-n">${title}</span><span class="acc-a" aria-hidden="true">▾</span></button>${open?`<div class="acc-b">${body}</div>`:''}</div>`};
   const types=S.cats.map(k=>`<div class="item"><span>${k.icon} ${esc(k.name)}</span><span class="row"><button class="btn sec sm" data-act="editCat" data-id="${k.id}">تعديل</button><button class="btn bad sm" data-act="delCat" data-id="${k.id}">✕</button></span></div>`).join('')+'<button class="btn sm" data-act="addCat" style="margin-top:10px">+ نوع</button>';
   const limits=S.cats.map(k=>`<div class="item"><span>${k.icon} ${esc(k.name)}</span><span class="row"><span class="mut">${k.limit?money(k.limit):'بدون حد'}</span><button class="btn sec sm" data-act="editCat" data-id="${k.id}">تعديل</button></span></div>`).join('');
-  return drop('types','🗂️ أنواع المصاريف',types)+drop('limits','🚦 حدود المصروفات',limits);
+  return drop('types','🗂️ أنواع المصاريف',types)+drop('limits','🚦 ميزانيات الأنواع الشهرية','<button class="btn sm" data-act="budgetsEdit" style="margin:4px 0 8px">✎ ظبط كل الميزانيات مرة واحدة</button>'+limits);
 }
 // صفحة "المزيد": كل قسم بيبقى قائمة منسدلة (واحدة مفتوحة في المرة)، بنفس شكل «أنواع المصاريف»
 function viewMore(){
@@ -1161,7 +1161,7 @@ function fixedAlerts(){
   return S.fixed.filter(f=>f.start<=m&&(!f.end||f.end>=m)&&!paid.has(f.id)).map(f=>{
     const due=Math.min(f.day,dim),diff=due-dnow;
     return{f,due,diff,st:diff<0?'late':diff<=3?'soon':'ok'};
-  }).filter(x=>x.st!=='ok').sort((a,b)=>a.diff-b.diff);
+  }).filter(x=>x.st!=='ok'&&!(x.f.auto&&(x.f.autoFrom||'')<=m&&x.diff>=0)).sort((a,b)=>a.diff-b.diff);
 }
 function alertCard(){
   if(M!==CURM)return'';
@@ -1836,11 +1836,15 @@ function fixedForm(f){
     {k:'cat',l:'النوع',t:'select',opts:S.cats.map(k=>[k.id,k.icon+' '+k.name]),v:f?f.cat:S.cats[0].id},
     {k:'day',l:'يوم الاستحقاق (1-28)',t:'number',v:f?f.day:1},
     {k:'start',l:'يبدأ من',t:'select',opts:monthOpts(addM(M,-12),84),v:f?f.start:M},
-    {k:'end',l:'آخر شهر (للأقساط)',t:'select',opts,v:f?f.end:''}
+    {k:'end',l:'آخر شهر (للأقساط)',t:'select',opts,v:f?f.end:''},
+    {k:'auto',l:'التسجيل',t:'select',opts:[['','يدوي: أدوس «دفعت» بنفسي'],['1','🔁 تلقائي: يتسجل لوحده يوم الاستحقاق']],v:f&&f.auto?'1':''},
+    Object.assign(accField('الحساب اللي يتخصم منه (للتلقائي)'),{v:f&&f.pay&&accNames().includes(f.pay)?f.pay:accDefault()})
   ],o=>{
-    const day=Math.min(28,Math.max(1,Math.round(o.day)||1));
-    if(f)Object.assign(f,{name:o.name,amount:o.amount,cat:o.cat,day,start:o.start,end:o.end});
-    else S.fixed.push({id:uid(),name:o.name,amount:o.amount,cat:o.cat,day,start:o.start,end:o.end});
+    const day=Math.min(28,Math.max(1,Math.round(o.day)||1)),auto=o.auto==='1';
+    const x=f||{id:uid()};const was=!!x.auto;
+    Object.assign(x,{name:o.name,amount:o.amount,cat:o.cat,day,start:o.start,end:o.end,auto:auto?1:0,pay:o.pay});
+    if(auto&&!was){x.autoFrom=autoFromFor(x);const d=fixedDueOf(x,x.autoFrom<x.start?x.start:x.autoFrom);toast('🔁 هيتسجل تلقائيًا من '+dayName(d)+' '+shortD(d))}
+    if(!f)S.fixed.push(x);
     save();render();
   });
 }
@@ -2899,5 +2903,7 @@ Object.assign(A,{
 <script src="changelog.js"></script>
 <script src="updates.js"></script>
 <script src="sms.js"></script>
+<script src="budget.js"></script>
+<script src="notify.js"></script>
 </body>
 </html>

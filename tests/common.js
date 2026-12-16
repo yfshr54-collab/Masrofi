@@ -2,7 +2,7 @@ const {chromium,devices}=require('playwright');
 exports.launch=async(o)=>{
   const args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream'];
   if(o.audio)args.push('--use-file-for-fake-audio-capture='+o.audio);
-  const opt={...devices['Pixel 7'],args,permissions:['microphone']};if(o.noSW)opt.serviceWorkers='block';
+  const opt={...devices['Pixel 7'],args,permissions:['microphone'].concat(o.perms||[])};if(o.channel)opt.channel=o.channel;if(o.noSW)opt.serviceWorkers='block';
   if(o.online)opt.proxy={server:process.env.HTTPS_PROXY,bypass:'localhost,127.0.0.1'};
   const ctx=await chromium.launchPersistentContext(o.dir,opt);
   if(o.offline)await ctx.setOffline(true);
