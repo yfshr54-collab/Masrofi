@@ -128,8 +128,7 @@
     import: guard(origA.import),
     shareBackup: guard(shareBackup),
     hideAmt() {
-      HIDEAMT = !HIDEAMT;
-      try { localStorage.setItem('masrofi_hide', HIDEAMT ? '1' : '0'); } catch (e) {}
+      HIDEAMT = !HIDEAMT; // يدوي للجلسة دي بس؛ الحالة عند الفتح من إعداد «عرض المبالغ»
       render(); toast(HIDEAMT ? '🙈 المبالغ مخفية' : '👁️ المبالغ ظاهرة');
     },
     snapNow() { takeSnap(true).then(ok => { if (ok) { toast('✅ اتاخدت نسخة'); render(); } }).catch(() => toast('ما قدرناش ناخد نسخة')); },
@@ -565,7 +564,7 @@
   const GROUPS = [
     ['👤 الحساب والشكل', ['m_حسابك', 'm_المظهر', 'm_آلةحاسبةعلمية']],
     ['💰 الفلوس', ['types', 'limits', 'm_المحافظوالأرصدة', 'm_المواسموالمناسبات']],
-    ['🛡️ الحماية والنسخ', ['m_الحماية', 'm_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز']],
+    ['🛡️ الحماية والنسخ', ['m_عرضالمبالغ', 'm_الحماية', 'm_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز']],
     ['📲 التطبيق', ['m_التطبيقوالأوفلاين', 'm_التسجيلالصوتيمنغيرنت', 'm_التحديث']]
   ];
   const origMore = window.viewMore;
@@ -625,6 +624,34 @@
     return origMoreCards().replace('<button class="btn sec" data-act="shareBackup">', `<button class="btn sec" data-act="fullBackup">📦 نسخة كاملة بالصور</button><button class="btn sec" data-act="shareBackup">`)
       .replace('خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل.', 'خد نسخة بشكل دوري عشان لو مسحت بيانات المتصفح أو غيّرت الموبايل. «📦 نسخة كاملة بالصور» فيها صور الفواتير كمان (الملف أكبر' + (CK ? '، والصور جواه مش مشفّرة' : '') + ').');
   };
+
+  /* =====================================================================
+   * 12) «👁️ عرض المبالغ»: إظهار المبالغ تلقائيًا عند فتح التطبيق أو لأ
+   * ===================================================================== */
+  const showOnOpen = () => { try { return localStorage.getItem(SHOWKEY) !== '0'; } catch (e) { return true; } };
+  // أول مرة بعد التحديث: الإعداد بياخد آخر وضع كان المستخدم عامله بالعين
+  try { if (localStorage.getItem(SHOWKEY) === null) { localStorage.setItem(SHOWKEY, localStorage.getItem('masrofi_hide') === '1' ? '0' : '1'); } localStorage.removeItem('masrofi_hide'); } catch (e) {}
+  function amountsCard() {
+    const on = showOnOpen();
+    return `<div class="card"><h3>👁️ عرض المبالغ</h3>
+      <label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="showOnOpen" ${on ? 'checked' : ''} style="width:auto;margin-top:3px"><span><b>إظهار المبالغ تلقائيًا عند فتح التطبيق</b><br><span class="mut" style="font-size:12.5px">${on
+        ? '✅ مفعّل: المبالغ والأرصدة والمعاملات بتظهر عادي أول ما تفتح التطبيق.'
+        : '🙈 مش مفعّل: كل المبالغ بتبقى مخفية «•••» أول ما تفتح التطبيق.'}</span></span></label>
+      <div class="mut" style="margin-top:8px;font-size:12.5px">في الحالتين تقدر تظهر أو تخفي المبالغ في أي وقت من زرار العين 👁️ اللي جنب الشهر فوق. ده بيغيّر العرض لحد ما تقفل التطبيق بس، والإعداد هنا هو اللي بيتطبق كل مرة تفتح.<br>دلوقتي: <b>${HIDEAMT ? '🙈 مخفية' : '👁️ ظاهرة'}</b></div></div>`;
+  }
+  const origMoreCards2 = window.viewMoreCards;
+  window.viewMoreCards = function () { return origMoreCards2() + amountsCard(); };
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t || t.id !== 'showOnOpen') return;
+    const want = t.checked;
+    const apply = () => {
+      try { localStorage.setItem(SHOWKEY, want ? '1' : '0'); } catch (x) {}
+      HIDEAMT = !want; render();
+      toast(want ? '👁️ المبالغ هتظهر تلقائيًا عند فتح التطبيق' : '🙈 المبالغ هتبقى مخفية تلقائيًا عند فتح التطبيق');
+    };
+    if (want) { t.checked = false; (window.bioGuard || (f => f()))(apply); } // إظهارها تلقائي بيقلل الحماية: بصمة لو مفعّلة
+    else apply();
+  });
 
   /* =====================================================================
    * 11) الأرصدة في الرئيسية
