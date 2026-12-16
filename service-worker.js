@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.10.0';
-const NOTES = 'نوع لكل حساب وكارت ائتمان بحد وميعاد سداد، ورصيد افتتاحي بتاريخ، وأرشفة الحسابات؛ والمرتب يتسجل لوحده كل شهر؛ والجمعيات؛ وتقويم الفلوس الجاية برصيدك المتوقع كل يوم.';
+const VERSION = 'v2.11.0';
+const NOTES = 'تصدير Excel منسّق وجاهز للطباعة: الملخص والمصروفات والدخل والحسابات والثابت والديون والجمعيات، للشهر أو السنة أو كل الفترة.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -39,6 +39,7 @@ const CORE_FILES = [
   './income.js',
   './gameya.js',
   './calendar.js',
+  './xlsx.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',
