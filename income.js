@@ -117,12 +117,7 @@
       ${rows || '<div class="mut">المرتب أو أي دخل بييجي كل شهر: سجّله مرة واحدة وهيتسجل لوحده في ميعاده على الحساب اللي تختاره، ومعاه «تراجع».</div>'}</div>`;
   };
 
-  let running = false;
-  const origRender = window.render;
-  window.render = function () {
-    if (!running && !LOCKED && !LOADING) { running = true; try { recIncRun(); } catch (e) { console.warn('recInc', e); } running = false; }
-    return origRender.apply(this, arguments);
-  };
+  onHook('beforeRender', recIncRun, 10);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !LOCKED && !LOADING && recIncRun().length) render(); });
   render();
 })();

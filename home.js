@@ -25,15 +25,16 @@
     t.innerHTML = origHome.apply(this, arguments);
     const keep = [...t.content.children].filter(el => { const k = kind(el); return !k || shown()[k]; });
     const total = accTotal(), due = c.fixedDue + c.debtDue + c.saveDue;
-    const rows = accNames().map(n => { const b = walletBalance(n); return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;text-align:start"><span>${esc(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`; }).join('');
+    const rows = accNames().map(n => { const b = walletBalance(n); return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;text-align:start"><span>${accLabel(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`; }).join('');
     const setup = accNeedsSetup() ? '<div class="call" style="text-align:start">👋 اكتب الفلوس اللي معاك دلوقتي في كل حساب (مرة واحدة)، وبعدها التطبيق بيحسب لوحده.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="accSetup">✎ ظبط الأرصدة</button></div></div>' : '';
     const hero = `<div class="card" id="hcash" style="text-align:center">
       <div class="mut">إجمالي فلوسي دلوقتي</div>
-      <div id="htotal" style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${total < 0 ? 'bad' : 'ok'})">${total < 0 ? '−' : ''}${fmt(Math.abs(total))} <span style="font-size:18px">${CUR}</span></div>
+      <div id="htotal" style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${total < 0 ? 'bad' : 'ok'})">${total < 0 ? '−' : ''}${fmt(Math.abs(total))} <span style="font-size:18px">${CUR}</span></div>${accExtra.summary()}
       ${M === CURM && due > 0 ? `<div class="mut">بعد التزامات الشهر: <b>${accMoney(total - due)}</b></div>` : ''}
-      ${setup}<div style="margin-top:8px">${rows}</div>
+      ${setup}<div style="margin-top:8px">${rows}${rows && accExtra.archTotal ? accExtra.archTotal() : ''}</div>
       <div class="row wrapx" style="justify-content:center;margin-top:12px"><button class="btn sm" data-act="addIncome">+ دخل</button><button class="btn sec sm" data-act="wTransfer">🔁 تحويل</button><button class="btn sec sm" data-act="smsPaste">📩 رسالة بنك</button><button class="btn sec sm" data-act="shareMonth">📤 ملخص الشهر</button></div></div>`;
-    return hero + keep.map(el => el.outerHTML).join('') +
+    // التنبيهات اللي بتظهر تحت الكارت الكبير (الكارت، الجمعيات، الميزانيات، الجاي): كل وحدة بتسجل نفسها بـ homeSlot
+    return hero + homeSlots(c) + keep.map(el => el.outerHTML).join('') +
       '<div style="text-align:center;margin:4px 0 16px"><button class="btn sec sm" data-act="homeCfg">⚙️ تخصيص الرئيسية</button></div>';
   };
 

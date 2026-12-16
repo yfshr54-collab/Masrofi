@@ -121,11 +121,9 @@
     if (t.dataset && t.dataset.nf) { setCfg({ [t.dataset.nf]: t.checked }); soon(); }
     else if (t.id === 'nfEve' && /^\d\d:\d\d$/.test(t.value)) { setCfg({ eveAt: t.value }); soon(); }
   });
-  const origSave = window.save;
-  window.save = function () { const r = origSave.apply(this, arguments); if (cfg().on) soon(); return r; };
+  onHook('afterSave', () => { if (cfg().on) soon(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg().on) soon(); });
   // أول ما البيانات تتحمّل
   let first = true;
-  const origRender = window.render;
-  window.render = function () { const r = origRender.apply(this, arguments); if (first && !LOCKED && !LOADING) { first = false; if (cfg().on) { soon(); regPeriodic(); } } return r; };
+  onHook('afterRender', () => { if (first && !LOCKED && !LOADING) { first = false; if (cfg().on) { soon(); regPeriodic(); } } });
 })();

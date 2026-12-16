@@ -32,7 +32,16 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
   }
   // لو الحساب ليه «تاريخ رصيد افتتاحي»، الحركات اللي قبله مش بتدخل في رصيده
   const sinceOf = (s, n) => (((s && s.accMeta) || {})[n] || {}).since || '';
-  const flows = (s, n) => { const since = sinceOf(s, n); return moves(s).reduce((a, m) => m.acc === n && (!since || m.date >= since) ? a + m.amt : a, 0); };
+  // أثناء الرسم الواحد الحركات مبتتغيرش، فبنحسبها مرة واحدة بدل مرة لكل حساب (core.js بيفتح ويقفل الذاكرة دي)
+  let memo = null;
+  window.accMemo = on => { memo = on === 'reset' ? (memo && { f: {} }) : on ? { f: {} } : null; };
+  const mv = s => s === S && memo ? (memo.m || (memo.m = moves(S))) : moves(s);
+  const flows = (s, n) => {
+    if (s === S && memo && n in memo.f) return memo.f[n];
+    const since = sinceOf(s, n), v = mv(s).reduce((a, m) => m.acc === n && (!since || m.date >= since) ? a + m.amt : a, 0);
+    if (s === S && memo) memo.f[n] = v;
+    return v;
+  };
   window.accMoves = s => moves(s || S);
 
   /* ترقية البيانات القديمة (مرة واحدة): ولا سجل بيتمسح، وأرصدة المحافظ المتحددة زي ما هي.
@@ -69,10 +78,13 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
   window.accAll = () => {
     const s = new Set(payList());
     Object.keys(S.wallets || {}).forEach(k => s.add(k));
-    moves(S).forEach(m => s.add(m.acc));
+    mv(S).forEach(m => s.add(m.acc));
     return [...s];
   };
   window.accNames = () => accAll().filter(n => !((S.accMeta || {})[n] || {}).arch);
+  // اسم الحساب زي ما بيتعرض (accmeta.js بيزود أيقونة النوع وسطر الكارت). extras: سطور إضافية اختيارية
+  window.accLabel = n => esc(n);
+  window.accExtra = { summary: () => '', archived: () => '' };
   window.walletBalance = n => r2((+((S.wallets || {})[n] || {}).open || 0) + flows(S, n));
   window.accTotal = () => r2(accAll().reduce((a, n) => a + walletBalance(n), 0));
   window.accDefault = () => accNames().includes(UI.lastPay) ? UI.lastPay : ACC_CASH;
@@ -90,13 +102,13 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     const names = accNames();
     const rows = names.map(n => {
       const b = walletBalance(n);
-      return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"><span>${esc(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`;
+      return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"><span>${accLabel(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`;
     }).join('');
     const last = (S.transfers || []).slice(-5).reverse().map(t => `<div class="item"><span class="mut">${esc(t.date)} • من ${esc(t.from)} إلى ${esc(t.to)}</span><span class="row"><b>${fmt2(t.amount)}</b><button class="btn bad sm" data-act="wTrDel" data-id="${t.id}" aria-label="حذف التحويل">✕</button></span></div>`).join('');
     return `<div class="card"><h3>👛 المحافظ والأرصدة</h3>
-      <div class="item"><b>إجمالي فلوسي</b><b>${accMoney(accTotal())}</b></div>
+      <div class="item"><b>إجمالي فلوسي</b><b>${accMoney(accTotal())}</b></div>${accExtra.summary()}
       ${rows}
-      <div class="mut" style="margin:6px 0">دوس على أي حساب تشوف حركاته أو تظبط رصيده.</div>
+      <div class="mut" style="margin:6px 0">دوس على أي حساب تشوف حركاته أو تظبط رصيده.</div>${accExtra.archived()}
       <div class="row wrapx" style="margin-top:10px"><button class="btn sm" data-act="wTransfer">🔁 تحويل بين الحسابات</button><button class="btn sec sm" data-act="wAdd">+ حساب جديد</button><button class="btn sec sm" data-act="accSetup">✎ ظبط الأرصدة</button></div>
       ${last ? `<div class="mut" style="margin:12px 0 4px">آخر التحويلات</div>${last}` : ''}</div>`;
   };
@@ -224,6 +236,5 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
   st.textContent = '.accpick{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.accpick button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:6px 12px;font:inherit;font-size:14px;line-height:1.3}.accpick button small{display:block;opacity:.65;font-size:11px}.accpick button.on{border-color:var(--pri);background:var(--pri);color:var(--onpri)}';
   document.head.appendChild(st);
 
-  const origRender = window.render;
-  window.render = function () { upgradeNow(); return origRender.apply(this, arguments); };
+  onHook('beforeRender', upgradeNow, 0);
 })();

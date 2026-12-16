@@ -169,42 +169,21 @@
   const origDel = A.accDel;
   A.accDel = function (d) { if (S.accMeta) delete S.accMeta[d.id]; return origDel.apply(this, arguments); };
 
-  // كارت «المحافظ والأرصدة» في المزيد
-  const origWC = window.walletCard;
-  window.walletCard = function () {
-    const dv = document.createElement('div'); dv.innerHTML = origWC.apply(this, arguments);
-    dv.querySelectorAll('[data-act="accLog"]').forEach(el => { const n = el.dataset.id, sp = el.querySelector('span'); if (sp) sp.innerHTML = accIcon(n) + ' ' + esc(n) + accSub(n); });
-    const tot = dv.querySelector('.item'); if (tot) tot.insertAdjacentHTML('afterend', accTypeSummary());
+  // أيقونة النوع جنب اسم الحساب، وملخص الأنواع، والمؤرشف (في الرئيسية وكارت المحافظ)
+  window.accLabel = n => accIcon(n) + ' ' + esc(n) + accSub(n);
+  accExtra.summary = () => accTypeSummary();
+  accExtra.archived = () => {
     const arch = accAll().filter(n => meta(n).arch);
-    if (arch.length) {
-      const btns = dv.querySelector('.row.wrapx');
-      if (btns) btns.insertAdjacentHTML('beforebegin', `<div class="mut" style="margin:10px 0 4px">🗄️ مؤرشفة</div>` + arch.map(n => `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;opacity:.7"><span>${accIcon(n)} ${esc(n)}</span><b>${accMoney(walletBalance(n))} ‹</b></div>`).join(''));
-    }
-    return dv.innerHTML;
+    return arch.length ? `<div class="mut" style="margin:10px 0 4px">🗄️ مؤرشفة</div>` + arch.map(n => `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;opacity:.7"><span>${accIcon(n)} ${esc(n)}</span><b>${accMoney(walletBalance(n))} ‹</b></div>`).join('') : '';
   };
+  accExtra.archTotal = () => { const at = archTotal(); return at ? `<div class="item" style="opacity:.7"><span>🗄️ حسابات مؤرشفة</span><b>${accMoney(at)}</b></div>` : ''; };
 
-  // الرئيسية: أيقونة النوع، وتنبيه سداد الكارت
-  const origHome = window.viewHome;
-  window.viewHome = function (c) {
-    const dv = document.createElement('div'); dv.innerHTML = origHome.apply(this, arguments);
-    const hero = dv.querySelector('#hcash');
-    if (hero) {
-      const rows = [...hero.querySelectorAll('[data-act="accLog"]')];
-      if (rows.length) {
-        const box = rows[0].parentElement;
-        // الترتيب زي ما المستخدم رتّبه بالضغطة المطولة، بس بأيقونة النوع
-        rows.forEach(el => { const n = el.dataset.id, sp = el.querySelector('span'); if (sp) sp.innerHTML = accIcon(n) + ' ' + esc(n) + accSub(n); });
-        const at = archTotal();
-        if (at) box.insertAdjacentHTML('beforeend', `<div class="item" style="opacity:.7"><span>🗄️ حسابات مؤرشفة</span><b>${accMoney(at)}</b></div>`);
-      }
-      const big = hero.querySelector('#htotal'); if (big) big.insertAdjacentHTML('afterend', accTypeSummary());
-      if (M === CURM) {
-        const today = todayStr(), soon = accNames().filter(isCredit).map(n => ({ n, c: ccInfo(n) })).filter(x => x.c.owed > 0 && x.c.due && (toD(x.c.due) - toD(today)) / 864e5 <= 3);
-        if (soon.length) hero.insertAdjacentHTML('afterend', `<div class="call">${soon.map(x => { const dd = Math.round((toD(x.c.due) - toD(today)) / 864e5); return `<div class="item"><span>💳 سداد ${esc(x.n)} — ${dd === 0 ? 'النهاردة آخر يوم' : 'باقي ' + dd + ' يوم'}</span><span class="row"><b>${fmt(x.c.owed)}</b><button class="btn sm" data-act="ccPay" data-id="${esc(x.n)}">سداد</button></span></div>`; }).join('')}</div>`);
-      }
-    }
-    return dv.innerHTML;
-  };
+  // الرئيسية: تنبيه سداد الكارت قبل ميعاده بـ 3 أيام
+  homeSlot('cc', () => {
+    if (M !== CURM) return '';
+    const today = todayStr(), soon = accNames().filter(isCredit).map(n => ({ n, c: ccInfo(n) })).filter(x => x.c.owed > 0 && x.c.due && (toD(x.c.due) - toD(today)) / 864e5 <= 3);
+    return soon.length ? `<div class="call">${soon.map(x => { const dd = Math.round((toD(x.c.due) - toD(today)) / 864e5); return `<div class="item"><span>💳 سداد ${esc(x.n)} — ${dd === 0 ? 'النهاردة آخر يوم' : 'باقي ' + dd + ' يوم'}</span><span class="row"><b>${fmt(x.c.owed)}</b><button class="btn sm" data-act="ccPay" data-id="${esc(x.n)}">سداد</button></span></div>`; }).join('')}</div>` : '';
+  }, 10);
 
   // تذكير بميعاد سداد الكارت (للإشعارات والتقويم)
   window.reminderHooks = window.reminderHooks || [];

@@ -76,22 +76,17 @@
   };
 
   // الرئيسية: كارت كامل (لو مختاره من «تخصيص الرئيسية») أو تنبيه للأنواع اللي وصلت 80%
-  const origHome = window.viewHome;
-  window.viewHome = function (c) {
-    const h = origHome.apply(this, arguments), rows = budgetRows(M);
-    if (!rows.length) return h;
+  homeSlot('budget', () => {
+    const rows = budgetRows(M);
+    if (!rows.length) return '';
     let card = '';
     if ((UI.homeShow || {}).budgets) card = `<div class="card"><div class="row between"><h3>🚦 ميزانيات ${mName(M)}</h3><button class="btn sec sm" data-act="budgetsEdit" aria-label="تعديل الميزانيات">✎</button></div>${rows.map(rowHtml).join('')}</div>`;
     else if (M === CURM) {
       const hot = rows.filter(r => r.p >= 80), over = hot.some(r => r.p >= 100);
       if (hot.length) card = `<div class="call ${over ? 'red' : ''}" id="bcall"><b>${over ? '🚨 عدّيت ميزانية' : '🚦 ميزانية قربت تخلص'}</b>${hot.map(rowHtml).join('')}</div>`;
     }
-    if (!card) return h;
-    const d = document.createElement('div'); d.innerHTML = h;
-    const hero = d.querySelector('#hcash');
-    if (hero) hero.insertAdjacentHTML('afterend', card); else d.insertAdjacentHTML('afterbegin', card);
-    return d.innerHTML;
-  };
+    return card;
+  }, 30);
 
   /* ---------- الثابت التلقائي ---------- */
   window.autoFixedRun = function () {
@@ -133,25 +128,12 @@
   // أول ميعاد هيتسجل فيه تلقائيًا لما المستخدم يفعّله: الشهر ده لو الميعاد لسه ما جاش، وإلا الشهر الجاي
   window.autoFromFor = f => { const today = todayStr(), cur = today.slice(0, 7); return dueOf(f, cur) >= today ? cur : addM(cur, 1); };
 
-  let running = false, lvInit = false;
-  const origRender = window.render;
-  window.render = function () {
-    if (!running && !LOCKED && !LOADING) {
-      running = true;
-      try {
-        if (!lvInit) { lvInit = true; if (!readLv()) budgetWatch(true); }
-        autoFixedRun();
-      } catch (e) { console.warn('auto', e); }
-      running = false;
-    }
-    return origRender.apply(this, arguments);
-  };
-  const origSave = window.save;
-  window.save = function () {
-    const r = origSave.apply(this, arguments);
-    try { if (lvInit) budgetWatch(); } catch (e) {}
-    return r;
-  };
+  let lvInit = false;
+  onHook('beforeRender', () => {
+    if (!lvInit) { lvInit = true; if (!readLv()) budgetWatch(true); }
+    autoFixedRun();
+  }, 20);
+  onHook('afterSave', () => { if (lvInit) budgetWatch(); });
   // اليوم ممكن يتغير والتطبيق مفتوح في الخلفية
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !LOCKED && !LOADING) { if (autoFixedRun().length) render(); } });
 

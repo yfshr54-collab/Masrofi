@@ -100,20 +100,14 @@
   }
 
   // كارت الرئيسية: الجاي في 7 أيام
-  const origHome = window.viewHome;
-  window.viewHome = function (c) {
-    const h = origHome.apply(this, arguments);
-    if (M !== CURM || (UI.homeShow || {}).upcoming === false) return h;
+  homeSlot('upcoming', () => {
+    if (M !== CURM || (UI.homeShow || {}).upcoming === false) return '';
     const to = addDay(todayStr(), 7), P = projection(to, false), its = P.items;
-    if (!its.length) return h;
-    const card = `<div class="card" id="upc"><div class="row between"><h3>📆 الجاي في 7 أيام</h3><button class="btn sec sm" data-act="calMoney">التقويم</button></div>
+    if (!its.length) return '';
+    return `<div class="card" id="upc"><div class="row between"><h3>📆 الجاي في 7 أيام</h3><button class="btn sec sm" data-act="calMoney">التقويم</button></div>
       ${its.slice(0, 5).map(itemRow).join('')}${its.length > 5 ? `<div class="mut">و${its.length - 5} كمان…</div>` : ''}
       <div class="item"><span>رصيدك بعدها</span><b style="color:var(--${P.end < 0 ? 'bad' : 'ok'})">${accMoney(P.end)}</b></div></div>`;
-    const dv = document.createElement('div'); dv.innerHTML = h;
-    const anchor = dv.querySelector('#gcall') || dv.querySelector('#bcall') || dv.querySelector('#hcash');
-    if (anchor) anchor.insertAdjacentHTML('afterend', card); else dv.insertAdjacentHTML('afterbegin', card);
-    return dv.innerHTML;
-  };
+  }, 40);
   // زرار في تاب الثابتة
   const origFixed = window.viewFixed;
   window.viewFixed = function () {

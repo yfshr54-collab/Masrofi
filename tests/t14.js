@@ -46,7 +46,7 @@ const {launch,prep}=require('./common');
   eq('إشعار «شوف الجديد»',await p.waitForSelector('#toastu button',{timeout:6000}).then(b=>b.textContent()),'شوف الجديد');
   eq('نقطة على المزيد',await p.locator('#morebtn .updot').count(),1);
   await p.click('#toastu button');await p.waitForTimeout(400);
-  eq('فتح القسم وعرض الإصدار',await p.evaluate(()=>[openDD,document.body.innerText.includes('مميزات جديدة')]),['m_التحديثات',true]);
+  eq('فتح القسم وعرض الإصدار',await p.evaluate(()=>[openDD,/مميزات جديدة|تحسينات|إصلاحات/.test(document.body.innerText)]),['m_التحديثات',true]);
   eq('النقطة اختفت بعد القراءة',[await p.evaluate(()=>logUnread()),await p.locator('#morebtn .updot').count()],[0,0]);
   eq('كل الإصدارات القديمة موجودة',await p.evaluate(()=>document.querySelectorAll('[data-act=wnTog]').length),await p.evaluate(()=>CHANGELOG.length));
   await p.evaluate(()=>{CHANGELOG.unshift({v:'v9.9.9',d:'2030-01-01',new:['ميزة'],better:[],fixed:[]});render()});

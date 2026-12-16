@@ -113,10 +113,8 @@
   };
 
   // تنبيه في الرئيسية: قسط قرب أو متأخر، أو دورك تقبض
-  const origHome = window.viewHome;
-  window.viewHome = function (c) {
-    const h = origHome.apply(this, arguments);
-    if (M !== CURM) return h;
+  homeSlot('gam', () => {
+    if (M !== CURM) return '';
     const today = todayStr(), lines = [];
     list().forEach(g => {
       const i = gamInfo(g);
@@ -124,12 +122,8 @@
       else if (i.ms.includes(CURM) && !paidM(g, CURM)) { const dd = Math.round((toD(dayIn(CURM, g.day)) - toD(today)) / 864e5); if (dd <= 3) lines.push(`<div class="item"><span>🤝 قسط ${esc(g.name)} — ${dd < 0 ? 'اتأخر ' + (-dd) + ' يوم' : dd === 0 ? 'النهاردة' : 'بعد ' + dd + ' يوم'}</span><span class="row"><b>${fmt(g.amount)}</b><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></span></div>`); }
       if (!g.got && CURM >= i.turn) lines.push(`<div class="item"><span>🎉 دورك تقبض ${esc(g.name)}</span><button class="btn sm" data-act="gamGot" data-id="${g.id}">قبضت</button></div>`);
     });
-    if (!lines.length) return h;
-    const dv = document.createElement('div'); dv.innerHTML = h;
-    const card = `<div class="call" id="gcall">${lines.join('')}</div>`, hero = dv.querySelector('#hcash');
-    if (hero) hero.insertAdjacentHTML('afterend', card); else dv.insertAdjacentHTML('afterbegin', card);
-    return dv.innerHTML;
-  };
+    return lines.length ? `<div class="call" id="gcall">${lines.join('')}</div>` : '';
+  }, 20);
 
   // التذكيرات
   window.reminderHooks = window.reminderHooks || [];

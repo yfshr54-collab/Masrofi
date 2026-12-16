@@ -1,0 +1,33 @@
+/* core.js — نقاط التوسيع المشتركة لكل ملفات مصروفي (بيتحمّل بعد app.js وقبل أي ملف تاني).
+ *
+ * بدل ما كل ملف يلف render و save و viewHome بنفسه (وترتيب التحميل يتحكم في النتيجة)،
+ * الملفات بتسجّل خطافات هنا بترتيب صريح:
+ *
+ *   onHook('beforeRender', fn, order)  قبل رسم الشاشة (ترقية البيانات، التسجيل التلقائي...). ما بيشتغلش والتطبيق مقفول أو بيحمّل.
+ *   onHook('afterRender',  fn, order)  بعد رسم الشاشة.
+ *   onHook('afterSave',    fn, order)  بعد كل حفظ (تنبيه الميزانية، تحديث الإشعارات...).
+ *   homeSlot(id, fn, order)            كارت في الرئيسية تحت «إجمالي فلوسي» مباشرة. fn(c) بترجع HTML أو ''.
+ *
+ * الترتيب: الرقم الأصغر الأول. ولو خطاف وقع، الباقي بيكمّل.
+ * أثناء الرسم، حركات الحسابات بتتحسب مرة واحدة بس (accMemo في accounts.js).
+ */
+(() => {
+  const H = window.hooks = { beforeRender: [], afterRender: [], afterSave: [] };
+  window.onHook = (name, fn, order) => { H[name].push({ fn, order: order == null ? 50 : order }); H[name].sort((a, b) => a.order - b.order); };
+  const run = (name, arg) => H[name].forEach(h => { try { h.fn(arg); } catch (e) { console.warn(name, e); } });
+
+  const SLOTS = [];
+  window.homeSlot = (id, fn, order) => { SLOTS.push({ id, fn, order: order == null ? 50 : order }); SLOTS.sort((a, b) => a.order - b.order); };
+  window.homeSlots = c => SLOTS.map(s => { try { return s.fn(c) || ''; } catch (e) { console.warn('slot ' + s.id, e); return ''; } }).join('');
+
+  let busy = false;
+  const R = window.render;
+  window.render = function () {
+    if (!busy && !LOCKED && !LOADING) { busy = true; run('beforeRender'); busy = false; }
+    if (window.accMemo) accMemo(true);
+    try { return R.apply(this, arguments); }
+    finally { if (window.accMemo) accMemo(false); if (!busy) { busy = true; run('afterRender'); busy = false; } }
+  };
+  const SV = window.save;
+  window.save = function () { if (window.accMemo) accMemo('reset'); const r = SV.apply(this, arguments); if (!LOCKED) run('afterSave'); return r; };
+})();
