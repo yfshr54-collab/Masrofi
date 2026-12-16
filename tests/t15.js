@@ -25,7 +25,7 @@ const fs=require('fs');
   await addExp(100,'c2');eq('تنبيه 100%',await toastTxt(),'🚨 عدّيت ميزانية 🍽️ أكل وشرب (106%)');
   await clearToast();await addExp(5,'c2');eq('بعد ما عدّى: مفيش تكرار',await toastTxt(),'');
   await p.evaluate(()=>{tab='home';M=CURM;render()});
-  eq('تنبيه في الرئيسية بعد إجمالي فلوسي',await p.evaluate(()=>{const b=$('#bcall');return b?[b.classList.contains('red'),b.previousElementSibling.id,b.textContent.includes('أكل وشرب')]:null}),[true,'hcash',true]);
+  eq('تنبيه في الرئيسية جوه «محتاج انتباهك» تحت إجمالي فلوسي',await p.evaluate(()=>{const b=$('#bcall'),a=$('#attn');return b&&a?[a.classList.contains('red'),b.closest('#attn')===a&&/^(hcash|guide)$/.test(a.previousElementSibling.id),b.textContent.includes('أكل وشرب')]:null}),[true,true,true]);
   await p.evaluate(()=>{UI.homeShow=Object.assign({},UI.homeShow,{budgets:true});render()});
   eq('الكارت الكامل من التخصيص',await p.evaluate(()=>[!!$('#bcall'),[...document.querySelectorAll('#app h3')].some(h=>h.textContent.startsWith('🚦 ميزانيات'))]),[false,true]);
   await p.evaluate(()=>{HIDEAMT=true;render()});

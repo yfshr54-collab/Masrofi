@@ -81,12 +81,15 @@
     if (!rows.length) return '';
     let card = '';
     if ((UI.homeShow || {}).budgets) card = `<div class="card"><div class="row between"><h3>🚦 ميزانيات ${mName(M)}</h3><button class="btn sec sm" data-act="budgetsEdit" aria-label="تعديل الميزانيات">✎</button></div>${rows.map(rowHtml).join('')}</div>`;
-    else if (M === CURM) {
-      const hot = rows.filter(r => r.p >= 80), over = hot.some(r => r.p >= 100);
-      if (hot.length) card = `<div class="call ${over ? 'red' : ''}" id="bcall"><b>${over ? '🚨 عدّيت ميزانية' : '🚦 ميزانية قربت تخلص'}</b>${hot.map(rowHtml).join('')}</div>`;
-    }
     return card;
   }, 30);
+  // تنبيه الأنواع اللي وصلت 80% (جوه «محتاج انتباهك»)، لو الكارت الكامل مش ظاهر
+  attnAdd('budget', () => {
+    const rows = budgetRows(M);
+    if (!rows.length || (UI.homeShow || {}).budgets || M !== CURM) return null;
+    const hot = rows.filter(r => r.p >= 80), over = hot.some(r => r.p >= 100);
+    return hot.length ? { lvl: over ? 2 : 1, html: `<b>${over ? '🚨 عدّيت ميزانية' : '🚦 ميزانية قربت تخلص'}</b>${hot.map(rowHtml).join('')}` } : null;
+  }, 40);
 
   /* ---------- الثابت التلقائي ---------- */
   window.autoFixedRun = function () {

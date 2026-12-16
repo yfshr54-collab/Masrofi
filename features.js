@@ -479,12 +479,41 @@
   /* =====================================================================
    * 9) صفحة «المزيد» متقسمة مجموعات
    * ===================================================================== */
+  // الأكثر استخدامًا فوق. الكلمات بتساعد البحث يلاقي القسم حتى لو اسمه مختلف
   const GROUPS = [
-    ['👤 الحساب والشكل', ['m_حسابك', 'm_المظهر', 'm_آلةحاسبةعلمية']],
-    ['💰 الفلوس', ['types', 'limits', 'm_المحافظوالأرصدة', 'm_المواسموالمناسبات']],
-    ['🛡️ الحماية والنسخ', ['m_عرضالمبالغ', 'm_الحماية', 'm_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز']],
-    ['📲 التطبيق', ['m_التطبيقوالأوفلاين', 'm_التسجيلالصوتيمنغيرنت', 'm_التحديث']]
+    ['💰 الفلوس', ['m_المحافظوالأرصدة', 'types', 'limits', 'm_المواسموالمناسبات']],
+    ['🛡️ بياناتك وأمانها', ['m_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز', 'm_الحماية', 'm_عرضالمبالغ']],
+    ['🔔 التنبيهات', ['m_الإشعارات']],
+    ['📲 التطبيق', ['m_التحديث', 'm_سجلالإصدارات', 'm_التطبيقوالأوفلاين', 'm_التسجيلالصوتيمنغيرنت']],
+    ['👤 الحساب والشكل', ['m_حسابك', 'm_المظهر', 'm_آلةحاسبةعلمية']]
   ];
+  const KW = {
+    'm_المحافظوالأرصدة': 'حساب حسابات محفظه رصيد ارصده كارت فيزا بنك تحويل انستاباي فودافون كاش ائتمان ارشيف',
+    types: 'انواع فئات تصنيف ايقونه', limits: 'حد حدود ميزانيه ميزانيات',
+    'm_المواسموالمناسبات': 'رمضان عيد مدارس موسم',
+    'm_النسخالاحتياطي': 'نسخه احتياطيه باك اب تصدير استيراد json csv excel اكسل xlsx طباعه drive جوجل دمج',
+    'm_نسختلقائيةعلىالجهاز': 'نسخه تلقائيه استرجاع', 'm_الحماية': 'قفل pin بن بصمه كلمه سر باسورد تشفير امان',
+    'm_عرضالمبالغ': 'اخفاء مبالغ خصوصيه عين', 'm_الإشعارات': 'اشعارات تذكير تنبيه منبه',
+    'm_التحديث': 'تحديث نسخه جديده', 'm_سجلالإصدارات': 'جديد تحديثات اصدار اصدارات',
+    'm_التطبيقوالأوفلاين': 'تثبيت اوفلاين نت انترنت', 'm_التسجيلالصوتيمنغيرنت': 'صوت مايك تسجيل كلام',
+    'm_حسابك': 'اسم صوره بروفايل', 'm_المظهر': 'ثيم داكن فاتح ليلي الوان شكل', 'm_آلةحاسبةعلمية': 'حاسبه كاسيو',
+    'm_إعادةضبط': 'مسح حذف بيانات'
+  };
+  const nrm = s => String(s || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+  let MQ = '';
+  function mFilter() {
+    const a = document.getElementById('app'); if (!a || tab !== 'more') return;
+    const q = nrm(MQ).trim(); let any = 0;
+    a.querySelectorAll('.acc').forEach(el => {
+      const b = el.querySelector('[data-act="toggleDD"]'), id = b ? b.dataset.id : '';
+      const hit = !q || q.split(/\s+/).every(w => nrm(el.querySelector('.acc-n') ? el.querySelector('.acc-n').textContent : '').includes(w) || nrm(KW[id]).includes(w));
+      el.hidden = !hit; if (hit) any++;
+    });
+    a.querySelectorAll('.mgrp').forEach(g => { const card = g.nextElementSibling, vis = card && [...card.querySelectorAll('.acc')].some(x => !x.hidden); g.hidden = !vis; if (card) card.hidden = !vis; });
+    const none = document.getElementById('mnone'); if (none) none.hidden = !!any;
+  }
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'msearch') { MQ = e.target.value; mFilter(); } });
+  onHook('afterRender', () => { if (tab === 'more' && MQ) mFilter(); });
   const origMore = window.viewMore;
   window.viewMore = function () {
     const h = origMore.apply(this, arguments);
@@ -503,7 +532,8 @@
     const reset = accs.find(a => a.querySelector('[data-act="toggleDD"]').dataset.id === 'm_إعادةضبط');
     if (rest.length || reset) out += `<div class="mgrp">⚙️ أخرى</div><div class="card" style="padding-top:2px;padding-bottom:2px">${rest.concat(reset ? [reset] : []).map(a => a.outerHTML).join('')}</div>`;
     const head = [...tp.content.children].filter(n => !n.classList.contains('card')).map(n => n.outerHTML).join('');
-    return head + out;
+    const search = `<input id="msearch" type="search" class="msearch" value="${esc(MQ)}" placeholder="🔎 دوّر: نسخة، بصمة، إشعارات، Excel…" aria-label="بحث في المزيد" autocomplete="off"><div id="mnone" class="mut" style="text-align:center;margin:12px 0" hidden>مفيش حاجة بالاسم ده</div>`;
+    return head + search + out;
   };
 
   /* =====================================================================

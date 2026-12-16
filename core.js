@@ -20,6 +20,12 @@
   window.homeSlot = (id, fn, order) => { SLOTS.push({ id, fn, order: order == null ? 50 : order }); SLOTS.sort((a, b) => a.order - b.order); };
   window.homeSlots = c => SLOTS.map(s => { try { return s.fn(c) || ''; } catch (e) { console.warn('slot ' + s.id, e); return ''; } }).join('');
 
+  // «محتاج انتباهك»: كل وحدة بتسجل تنبيهاتها هنا، والرئيسية بتعرضهم في كارت واحد مترتبين بالأهمية
+  // fn(c) بترجع null أو { lvl: 2 عاجل | 1 قرب | 0 للعلم, html }
+  const ATTN = [];
+  window.attnAdd = (id, fn, order) => { ATTN.push({ id, fn, order: order == null ? 50 : order }); ATTN.sort((a, b) => a.order - b.order); };
+  window.attnItems = c => ATTN.map(a => { try { const r = a.fn(c); return r && r.html ? Object.assign({ id: a.id, lvl: 1 }, r) : null; } catch (e) { console.warn('attn ' + a.id, e); return null; } })
+    .filter(Boolean).sort((a, b) => b.lvl - a.lvl);
   let busy = false;
   const R = window.render;
   window.render = function () {

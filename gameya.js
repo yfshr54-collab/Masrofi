@@ -113,17 +113,17 @@
   };
 
   // تنبيه في الرئيسية: قسط قرب أو متأخر، أو دورك تقبض
-  homeSlot('gam', () => {
-    if (M !== CURM) return '';
-    const today = todayStr(), lines = [];
+  attnAdd('gam', () => {
+    if (M !== CURM) return null;
+    const today = todayStr(), lines = []; let lvl = 0;
     list().forEach(g => {
       const i = gamInfo(g);
-      if (i.late.length) lines.push(`<div class="item"><span>🤝 ${esc(g.name)} — متأخر ${i.late.length} قسط</span><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></div>`);
-      else if (i.ms.includes(CURM) && !paidM(g, CURM)) { const dd = Math.round((toD(dayIn(CURM, g.day)) - toD(today)) / 864e5); if (dd <= 3) lines.push(`<div class="item"><span>🤝 قسط ${esc(g.name)} — ${dd < 0 ? 'اتأخر ' + (-dd) + ' يوم' : dd === 0 ? 'النهاردة' : 'بعد ' + dd + ' يوم'}</span><span class="row"><b>${fmt(g.amount)}</b><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></span></div>`); }
+      if (i.late.length) lvl = 2, lines.push(`<div class="item"><span>🤝 ${esc(g.name)} — متأخر ${i.late.length} قسط</span><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></div>`);
+      else if (i.ms.includes(CURM) && !paidM(g, CURM)) { const dd = Math.round((toD(dayIn(CURM, g.day)) - toD(today)) / 864e5); if (dd <= 3) lvl = Math.max(lvl, dd < 0 ? 2 : 1), lines.push(`<div class="item"><span>🤝 قسط ${esc(g.name)} — ${dd < 0 ? 'اتأخر ' + (-dd) + ' يوم' : dd === 0 ? 'النهاردة' : 'بعد ' + dd + ' يوم'}</span><span class="row"><b>${fmt(g.amount)}</b><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></span></div>`); }
       if (!g.got && CURM >= i.turn) lines.push(`<div class="item"><span>🎉 دورك تقبض ${esc(g.name)}</span><button class="btn sm" data-act="gamGot" data-id="${g.id}">قبضت</button></div>`);
     });
-    return lines.length ? `<div class="call" id="gcall">${lines.join('')}</div>` : '';
-  }, 20);
+    return lines.length ? { lvl, html: lines.join('') } : null;
+  }, 30);
 
   // التذكيرات
   window.reminderHooks = window.reminderHooks || [];

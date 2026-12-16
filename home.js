@@ -19,6 +19,46 @@
     return /موسم|رمضان|العيد|المدارس/.test(h) ? 'season' : null;
   }
 
+  /* ---------- «محتاج انتباهك»: كل التنبيهات في كارت واحد، العاجل فوق ---------- */
+  const inner = h => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild ? t.content.firstElementChild.innerHTML : ''; };
+  attnAdd('fixed', () => { const h = alertCard(); return h ? { lvl: /class="call red/.test(h) ? 2 : 1, html: inner(h) } : null; }, 10);
+  // لو «ابدأ هنا» ظاهر وفيه خطوة الدخل، مش بنكررها
+  attnAdd('income', c => { if (!S.income.length && UI.guide === 'on') return null; const h = incomeNudge(c); return h ? { lvl: 0, html: h } : null; }, 80);
+  attnAdd('backup', () => { if (UI.guide === 'on') return null; const h = bakCard(); return h ? { lvl: 0, html: inner(h) } : null; }, 90);
+  const DOM = { gam: 'gcall', budget: 'bcall' };
+  let attnAll = false;
+  A.attnMore = () => { attnAll = !attnAll; render(); };
+  homeSlot('attn', c => {
+    const its = attnItems(c); if (!its.length) return '';
+    const cut = its.length > 4 && !attnAll ? 3 : its.length, red = its.some(x => x.lvl === 2);
+    return `<div class="call ${red ? 'red' : ''}" id="attn"><div class="row between" style="margin-bottom:4px"><b>${red ? '🚨' : '⚠️'} محتاج انتباهك</b><span class="attn-n">${its.length}</span></div>` +
+      its.slice(0, cut).map(x => `<div class="attg" id="${DOM[x.id] || 'at_' + x.id}">${x.html}</div>`).join('') +
+      (its.length > 4 ? `<button class="btn sec sm" style="width:100%;margin-top:8px" data-act="attnMore">${attnAll ? '▴ أقل' : '▾ عرض الكل (' + its.length + ')'}</button>` : '') + '</div>';
+  }, 5);
+
+  /* ---------- «ابدأ هنا»: خطوات أول استخدام، بتتعلّم لوحدها من بياناتك ---------- */
+  const steps = () => [
+    ['💼', 'اكتب الفلوس اللي معاك في كل حساب', !accNeedsSetup(), 'accSetup', '', '✎ الأرصدة'],
+    ['💵', 'سجّل دخلك (ولو مرتب ثابت يتسجل لوحده كل شهر)', S.income.length > 0 || (S.recInc || []).length > 0, 'addIncome', '', '+ دخل'],
+    ['📝', 'سجّل أول مصروف — بالكتابة أو بالصوت', S.expenses.length > 0, 'fab', '', '+ مصروف'],
+    ['📌', 'ضيف المصاريف الثابتة (إيجار، نت، اشتراكات)', S.fixed.length > 0, 'tab', 'fixed', 'الثابتة'],
+    ['💾', 'خد نسخة احتياطية عشان بياناتك ما تضيعش', bakInfo().last > 0 || syncState === 'cloud', 'export', '', 'خد نسخة']
+  ];
+  function guideOn() {
+    if (LOCKED || LOADING || M !== CURM) return false;
+    if (!UI.guide) { UI.guide = S.expenses.length >= 20 ? 'off' : 'on'; saveUI(); } // اللي بيستخدم التطبيق من زمان مش محتاجه
+    return UI.guide === 'on';
+  }
+  homeSlot('guide', () => {
+    if (!guideOn()) return '';
+    const st = steps(), n = st.filter(x => x[2]).length;
+    if (n === st.length) { UI.guide = 'done'; saveUI(); return ''; }
+    return `<div class="card" id="guide"><div class="row between"><h3>🚀 ابدأ هنا</h3><button class="btn sec sm" data-act="guideOff" aria-label="إخفاء خطوات البداية">✕</button></div>
+      <div class="mut" style="margin-bottom:6px">${st.length} خطوات وتبقى جاهز — خلصت ${n} من ${st.length}</div>${prog(n / st.length * 100, 'var(--ok)')}
+      ${st.map(([ic, t, done, act, id, b]) => `<div class="item" style="${done ? 'opacity:.6' : ''}"><span>${done ? '✅' : ic} ${t}</span>${done ? '' : `<button class="btn sm" data-act="${act}"${id ? ` data-id="${id}"` : ''}>${b}</button>`}</div>`).join('')}</div>`;
+  }, 0);
+  A.guideOff = () => { UI.guide = 'off'; saveUI(); render(); toast('👍 اتخفى'); };
+
   const origHome = window.viewHome;
   window.viewHome = function (c) {
     const t = document.createElement('template');
@@ -26,7 +66,7 @@
     const keep = [...t.content.children].filter(el => { const k = kind(el); return !k || shown()[k]; });
     const total = accTotal(), due = c.fixedDue + c.debtDue + c.saveDue;
     const rows = accNames().map(n => { const b = walletBalance(n); return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer;text-align:start"><span>${accLabel(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`; }).join('');
-    const setup = accNeedsSetup() ? '<div class="call" style="text-align:start">👋 اكتب الفلوس اللي معاك دلوقتي في كل حساب (مرة واحدة)، وبعدها التطبيق بيحسب لوحده.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="accSetup">✎ ظبط الأرصدة</button></div></div>' : '';
+    const setup = accNeedsSetup() && !guideOn() ? '<div class="call" style="text-align:start">👋 اكتب الفلوس اللي معاك دلوقتي في كل حساب (مرة واحدة)، وبعدها التطبيق بيحسب لوحده.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="accSetup">✎ ظبط الأرصدة</button></div></div>' : '';
     const hero = `<div class="card" id="hcash" style="text-align:center">
       <div class="mut">إجمالي فلوسي دلوقتي</div>
       <div id="htotal" style="font-size:42px;font-weight:bold;line-height:1.4;color:var(--${total < 0 ? 'bad' : 'ok'})">${total < 0 ? '−' : ''}${fmt(Math.abs(total))} <span style="font-size:18px">${CUR}</span></div>${accExtra.summary()}

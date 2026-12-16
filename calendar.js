@@ -102,10 +102,12 @@
   // كارت الرئيسية: الجاي في 7 أيام
   homeSlot('upcoming', () => {
     if (M !== CURM || (UI.homeShow || {}).upcoming === false) return '';
-    const to = addDay(todayStr(), 7), P = projection(to, false), its = P.items;
+    const to = addDay(todayStr(), 7), P = projection(to, false);
+    // المدفوعات المتأخرة ظاهرة فوق في «محتاج انتباهك»، فمش بنكررها هنا (بس داخلة في الرصيد المتوقع)
+    const its = P.items.filter(x => !(x.late && x.amt < 0)), lateN = P.items.length - its.length;
     if (!its.length) return '';
     return `<div class="card" id="upc"><div class="row between"><h3>📆 الجاي في 7 أيام</h3><button class="btn sec sm" data-act="calMoney">التقويم</button></div>
-      ${its.slice(0, 5).map(itemRow).join('')}${its.length > 5 ? `<div class="mut">و${its.length - 5} كمان…</div>` : ''}
+      ${its.slice(0, 5).map(itemRow).join('')}${its.length > 5 ? `<div class="mut">و${its.length - 5} كمان…</div>` : ''}${lateN ? `<div class="mut" style="font-size:13px">+ ${lateN} متأخر محسوب في الرصيد (فوق في «محتاج انتباهك»)</div>` : ''}
       <div class="item"><span>رصيدك بعدها</span><b style="color:var(--${P.end < 0 ? 'bad' : 'ok'})">${accMoney(P.end)}</b></div></div>`;
   }, 40);
   // زرار في تاب الثابتة

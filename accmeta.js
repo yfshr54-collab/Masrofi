@@ -179,11 +179,13 @@
   accExtra.archTotal = () => { const at = archTotal(); return at ? `<div class="item" style="opacity:.7"><span>🗄️ حسابات مؤرشفة</span><b>${accMoney(at)}</b></div>` : ''; };
 
   // الرئيسية: تنبيه سداد الكارت قبل ميعاده بـ 3 أيام
-  homeSlot('cc', () => {
-    if (M !== CURM) return '';
+  attnAdd('cc', () => {
+    if (M !== CURM) return null;
     const today = todayStr(), soon = accNames().filter(isCredit).map(n => ({ n, c: ccInfo(n) })).filter(x => x.c.owed > 0 && x.c.due && (toD(x.c.due) - toD(today)) / 864e5 <= 3);
-    return soon.length ? `<div class="call">${soon.map(x => { const dd = Math.round((toD(x.c.due) - toD(today)) / 864e5); return `<div class="item"><span>💳 سداد ${esc(x.n)} — ${dd === 0 ? 'النهاردة آخر يوم' : 'باقي ' + dd + ' يوم'}</span><span class="row"><b>${fmt(x.c.owed)}</b><button class="btn sm" data-act="ccPay" data-id="${esc(x.n)}">سداد</button></span></div>`; }).join('')}</div>` : '';
-  }, 10);
+    if (!soon.length) return null;
+    const days = x => Math.round((toD(x.c.due) - toD(today)) / 864e5);
+    return { lvl: soon.some(x => days(x) <= 0) ? 2 : 1, html: soon.map(x => { const dd = days(x); return `<div class="item"><span>💳 سداد ${esc(x.n)} — ${dd <= 0 ? 'النهاردة آخر يوم' : 'باقي ' + dd + ' يوم'}</span><span class="row"><b>${fmt(x.c.owed)}</b><button class="btn sm" data-act="ccPay" data-id="${esc(x.n)}">سداد</button></span></div>`; }).join('') };
+  }, 20);
 
   // تذكير بميعاد سداد الكارت (للإشعارات والتقويم)
   window.reminderHooks = window.reminderHooks || [];

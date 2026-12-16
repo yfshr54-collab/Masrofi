@@ -22,7 +22,7 @@
       const op = open.has(e.v), nw = !seen.includes(e.v);
       return `<div style="border-top:1px solid var(--bd);padding:8px 0"><button type="button" class="btn sec sm" style="width:100%;justify-content:space-between;display:flex" data-act="wnTog" data-id="${e.v}" aria-expanded="${op}"><span><b dir="ltr">${e.v}</b> <span class="mut">${e.d}</span>${nw ? ' ' + dot + ' <span class="mut">جديد</span>' : ''}</span><span>${op ? '▴' : '▾'}</span></button>${op ? `<div style="padding:6px 4px">${sec('✨ مميزات جديدة', e.new)}${sec('🔧 تحسينات', e.better)}${sec('🐞 إصلاحات', e.fixed)}${e.new.length + e.better.length + e.fixed.length ? '' : '<div class="mut">—</div>'}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="card"><h3>🆕 التحديثات${un ? ' ' + dot : ''}</h3><div class="mut" style="margin-bottom:6px">سجل كل إصدار واتضاف إيه فيه. اضغط على أي إصدار تشوف تفاصيله.</div>${rows}</div>`;
+    return `<div class="card"><h3>🆕 سجل الإصدارات${un ? ' ' + dot : ''}</h3><div class="mut" style="margin-bottom:6px">سجل كل إصدار واتضاف إيه فيه. اضغط على أي إصدار تشوف تفاصيله.</div>${rows}</div>`;
   }
   const oldCards = window.viewMoreCards;
   window.viewMoreCards = function () { return card() + oldCards.apply(this, arguments); };
@@ -42,7 +42,7 @@
     el.innerHTML = '<span></span><button type="button">شوف الجديد</button>';
     el.firstChild.textContent = '🆕 اتحدّث التطبيق لـ ' + top;
     el.classList.add('show');
-    el.querySelector('button').onclick = () => { el.classList.remove('show'); tab = 'more'; calcPage = false; openDD = 'm_التحديثات'; A.wnTog({ id: top }); scrollTo(0, 0); };
+    el.querySelector('button').onclick = () => { el.classList.remove('show'); tab = 'more'; calcPage = false; openDD = 'm_سجلالإصدارات'; A.wnTog({ id: top }); scrollTo(0, 0); };
     setTimeout(() => el.classList.remove('show'), 9000);
   }
   setTimeout(announce, 1800);

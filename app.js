@@ -223,12 +223,14 @@ const monthOpts=(from,n)=>Array.from({length:n},(_,i)=>{const m=addM(from,i);ret
 const defDate=()=>M===CURM?todayStr():M+'-01';
 
 /* ========== الشاشات ========== */
+function incomeNudge(c){
+  if(c.income)return'';
+  const prev=S.income.some(x=>x.month===addM(M,-1));
+  return`<div>👋 ابدأ بتسجيل مرتب شهر ${mName(M)}.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="addIncome">+ إضافة المرتب</button>${prev?'<button class="btn sm sec" data-act="copyIncome">نسخ دخل الشهر اللي فات</button>':''}</div></div>`;
+}
 function viewHome(c){
-  let h=alertCard()+bakCard();
-  if(!c.income){
-    const prev=S.income.some(x=>x.month===addM(M,-1));
-    h+=`<div class="call">👋 ابدأ بتسجيل مرتب شهر ${mName(M)}.<div class="row" style="margin-top:8px"><button class="btn sm" data-act="addIncome">+ إضافة المرتب</button>${prev?'<button class="btn sm sec" data-act="copyIncome">نسخ دخل الشهر اللي فات</button>':''}</div></div>`;
-  }
+  let h=''; // تنبيهات الثابت والنسخة الاحتياطية بقت جوه «محتاج انتباهك» (home.js)
+  // تذكير «سجّل مرتب الشهر» بقى جوه «محتاج انتباهك» (incomeNudge في home.js)
   // الملخص
   const tot=Math.max(c.income,c.spent+c.debtPaid+c.saveNow,1);
   h+=`<div class="card"><div class="row between"><h3>ملخص ${mName(M)}</h3><button class="btn sm" data-act="addIncome">+ دخل</button></div>

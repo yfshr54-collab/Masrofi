@@ -441,3 +441,12 @@ body.adopen{overflow:hidden}
 .updot{position:absolute;top:3px;inset-inline-end:3px;width:10px;height:10px;border-radius:50%;background:#ef4444;border:2px solid #fff;font-style:normal}
 .morebtn,#nav button{position:relative}
 .updot.inl{position:static;display:inline-block;vertical-align:middle;border-color:transparent;margin-inline-start:4px}
+/* v2.12: «محتاج انتباهك» وبحث المزيد */
+#attn .attg+.attg{border-top:1px dashed rgba(0,0,0,.18);margin-top:8px;padding-top:8px}
+#attn .attg>b{display:block;margin-bottom:2px}
+#attn .item{border-bottom-color:rgba(0,0,0,.08)}
+.attn-n{min-width:24px;height:24px;border-radius:12px;background:rgba(0,0,0,.12);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;padding:0 6px}
+.msearch{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;font-size:15px}
+.acc[hidden],.mgrp[hidden],.card[hidden]{display:none}
+#guide .item span{line-height:1.5}
+#guide .item .btn,#attn .item .btn{white-space:nowrap;flex:none}
