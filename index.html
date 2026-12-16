@@ -1748,7 +1748,7 @@ const A={
  cancelEdit(){editId=null;selCat=null;render()},
  delExpense(d){askC('مسح المصروف ده؟',()=>{S.expenses=S.expenses.filter(x=>x.id!==d.id);save();render()})},
  addIncome(){openForm('إضافة دخل',[{k:'label',l:'النوع',v:S.income.some(x=>x.month===M)?'دخل إضافي':'المرتب'},{k:'amount',l:'المبلغ',t:'number'}],o=>{S.income.push({id:uid(),month:M,label:o.label||'دخل',amount:o.amount});save();render()})},
- copyIncome(){S.income.filter(x=>x.month===addM(M,-1)).forEach(x=>S.income.push({id:uid(),month:M,date:M===CURM?todayStr():M+'-01',label:x.label,amount:x.amount,wallet:x.wallet||ACC_BANK}));save();render()},
+ copyIncome(){S.income.filter(x=>x.month===addM(M,-1)).forEach(x=>S.income.push({id:uid(),month:M,date:M===CURM?todayStr():M+'-01',label:x.label,amount:x.amount,wallet:x.wallet||ACC_BANK,...(x.rid?{rid:x.rid}:{})}));save();render()},
  delIncome(d){S.income=S.income.filter(x=>x.id!==d.id);save();render()},
  /* ديون */
  addDebt(){openForm('دين جديد',[{k:'title',l:'اسم الدين (مثلاً: مصاريف الفرح)'},{k:'end',l:'عايز تخلصه في',t:'select',opts:monthOpts(M,60),v:addM(M,11)}],o=>{S.debts.push({id:uid(),title:o.title,end:o.end,items:[],pays:[]});save();render();A.addItem({id:S.debts[S.debts.length-1].id})})},
@@ -2557,8 +2557,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const emptyV=v=>v===undefined||v===null||v===''||(typeof v==='number'&&isNaN(v));
 const BADK=new Set(['__proto__','constructor','prototype']);
-const SEC={adjust:'تسويات الأرصدة',layout:'ترتيب الكروت',transfers:'التحويلات',wallets:'أرصدة الحسابات',cats:'أنواع المصاريف',income:'الدخل',expenses:'المصروفات',fixed:'المصروفات الثابتة',goals:'المدخرات',contribs:'تحويشات المدخرات',debts:'الديون',items:'أشخاص الديون',pays:'دفعات الديون',quick:'الأزرار السريعة',seasons:'المواسم',profile:'الحساب',settings:'الإعدادات',other:'بيانات أخرى'};
-const NEST={goals:['contribs'],debts:['items','pays']};
+const SEC={recInc:'الدخل الثابت',gam:'الجمعيات',inst:'أقساط الجمعيات',accMeta:'إعدادات الحسابات',adjust:'تسويات الأرصدة',layout:'ترتيب الكروت',transfers:'التحويلات',wallets:'أرصدة الحسابات',cats:'أنواع المصاريف',income:'الدخل',expenses:'المصروفات',fixed:'المصروفات الثابتة',goals:'المدخرات',contribs:'تحويشات المدخرات',debts:'الديون',items:'أشخاص الديون',pays:'دفعات الديون',quick:'الأزرار السريعة',seasons:'المواسم',profile:'الحساب',settings:'الإعدادات',other:'بيانات أخرى'};
+const NEST={goals:['contribs'],debts:['items','pays'],gam:['inst']};
 const FL={amount:'المبلغ',date:'التاريخ',note:'الملاحظة',name:'الاسم',title:'الاسم',creditor:'الاسم',end:'آخر شهر',start:'أول شهر',target:'المستهدف',cat:'النوع',month:'الشهر',label:'البيان',day:'اليوم',limit:'الحد',icon:'الشكل',color:'اللون',initial:'المبلغ الحالي',item:'الشخص',fid:'مصروف ثابت مرتبط',dayLimit:'حد الصرف اليومي'};
 const NAMEOF={
   cats:r=>(r.icon||'')+' '+(r.name||''),
@@ -2567,7 +2567,8 @@ const NAMEOF={
   fixed:r=>r.name||'',seasons:r=>(r.icon||'')+' '+(r.name||''),goals:r=>(r.icon||'')+' '+(r.name||''),
   contribs:r=>'تحويشة '+(r.date||'')+' ('+fmt(r.amount)+')',
   debts:r=>r.title||'',items:r=>r.creditor||'',
-  pays:r=>'دفعة '+(r.date||'')+' ('+fmt(r.amount)+')'
+  pays:r=>'دفعة '+(r.date||'')+' ('+fmt(r.amount)+')',
+  recInc:r=>r.label||'دخل ثابت',gam:r=>r.name||'جمعية',inst:r=>'قسط '+(r.m||'')+' ('+fmt(r.amount)+')'
 };
 function bump(st,sec,kind){st[kind]++;(st.sec[sec]=st.sec[sec]||{add:0,upd:0,dup:0})[kind]++}
 // دمج قائمة سجلات بالمعرّف الفريد (id). مفيش حاجة بتتمسح: الجديد بيتضاف، المطابق بيتتجاهل، والمختلف بيتحوّل لتعارض.
@@ -2602,7 +2603,8 @@ function mergeAll(I){
   if(!Array.isArray(R.adjust))R.adjust=[];
   (I.adjust||[]).forEach(a=>{if(!a||!a.id)return;if(R.adjust.some(x=>x.id===a.id))bump(st,'adjust','dup');else{R.adjust.push(clone(a));bump(st,'adjust','add')}});
   if(I.layout&&typeof I.layout==='object'){if(!R.layout||typeof R.layout!=='object')R.layout={};['order','hide'].forEach(g=>{const ig=I.layout[g];if(!ig||typeof ig!=='object')return;if(!R.layout[g])R.layout[g]={};Object.keys(ig).forEach(t=>{if(!BADK.has(t)&&R.layout[g][t]===undefined&&Array.isArray(ig[t])){R.layout[g][t]=ig[t].slice();bump(st,'layout','add')}})});if(I.layout.mig)R.layout.mig=1}
-  ['cats','income','expenses','fixed','goals','debts','seasons'].forEach(k=>{
+  if(I.accMeta&&typeof I.accMeta==='object'){if(!R.accMeta||typeof R.accMeta!=='object')R.accMeta={};Object.entries(I.accMeta).forEach(([k,v])=>{if(BADK.has(k)||!v||typeof v!=='object')return;if(!R.accMeta[k]){R.accMeta[k]=clone(v);bump(st,'accMeta','add')}})}
+  ['cats','income','expenses','fixed','goals','debts','seasons','recInc','gam'].forEach(k=>{
     if(!Array.isArray(I[k]))return;if(!Array.isArray(R[k]))R[k]=[];
     mergeList(R[k],I[k],k,'',st,cf)});
   if(Array.isArray(I.quick)){if(!Array.isArray(R.quick))R.quick=[];
@@ -2614,7 +2616,7 @@ function mergeAll(I){
   if(!R.profile||typeof R.profile!=='object')R.profile={name:'',photo:''};
   if(!R.profile.name&&ip.name){R.profile.name=String(ip.name).slice(0,40);bump(st,'profile','upd')}
   if(!R.profile.photo&&okPhoto(ip.photo)){R.profile.photo=ip.photo;bump(st,'profile','upd')}
-  const known=new Set(['cats','income','expenses','fixed','goals','debts','quick','dayLimit','profile','v2','wallets','transfers','pays','accV','accSet','adjust','layout','sms']);
+  const known=new Set(['cats','income','expenses','fixed','goals','debts','quick','dayLimit','profile','v2','wallets','transfers','pays','accV','accSet','adjust','layout','sms','accMeta','recInc','gam']);
   Object.keys(I).forEach(k=>{if(BADK.has(k)||known.has(k)||R[k]!==undefined)return;R[k]=clone(I[k]);bump(st,'other','add')});
   return{R,st,cf};
 }
@@ -2905,5 +2907,9 @@ Object.assign(A,{
 <script src="sms.js"></script>
 <script src="budget.js"></script>
 <script src="notify.js"></script>
+<script src="accmeta.js"></script>
+<script src="income.js"></script>
+<script src="gameya.js"></script>
+<script src="calendar.js"></script>
 </body>
 </html>

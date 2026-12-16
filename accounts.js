@@ -20,13 +20,20 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     (s.debts || []).forEach(d => (d.pays || []).forEach(p => add(p.pay, -p.amount, p.date, '💳 سداد ' + (d.title || 'دين'))));
     (s.goals || []).forEach(g => (g.contribs || []).forEach(p => add(p.pay, -p.amount, p.date, '🎯 تحويش ' + (g.name || ''))));
     (s.adjust || []).forEach(a => add(a.acc, a.amount, a.date, '⚖️ تسوية ' + (a.note || 'مطابقة الرصيد'), { adj: a.id }));
+    (s.gam || []).forEach(g => {
+      (g.inst || []).forEach(p => add(p.pay, -p.amount, p.date, '🤝 قسط جمعية ' + (g.name || '')));
+      if (g.got) add(g.got.wallet, +g.got.amount, g.got.date, '🤝 قبض جمعية ' + (g.name || ''));
+    });
     (s.transfers || []).forEach(t => {
       add(t.from, -t.amount, t.date, '🔁 تحويل إلى ' + t.to, { tr: t.id });
       add(t.to, +t.amount, t.date, '🔁 تحويل من ' + t.from, { tr: t.id });
     });
     return out;
   }
-  const flows = (s, n) => moves(s).reduce((a, m) => m.acc === n ? a + m.amt : a, 0);
+  // لو الحساب ليه «تاريخ رصيد افتتاحي»، الحركات اللي قبله مش بتدخل في رصيده
+  const sinceOf = (s, n) => (((s && s.accMeta) || {})[n] || {}).since || '';
+  const flows = (s, n) => { const since = sinceOf(s, n); return moves(s).reduce((a, m) => m.acc === n && (!since || m.date >= since) ? a + m.amt : a, 0); };
+  window.accMoves = s => moves(s || S);
 
   /* ترقية البيانات القديمة (مرة واحدة): ولا سجل بيتمسح، وأرصدة المحافظ المتحددة زي ما هي.
      الحساب اللي مكانش متتبّع بيبدأ من صفر لحد ما المستخدم يكتب رصيده. */
@@ -58,14 +65,16 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     delete UI.lastIncW; saveUI();
   }
 
-  window.accNames = () => {
+  // accAll: كل الحسابات (للإجمالي). accNames: اللي مش مؤرشفة (للاختيار والعرض)
+  window.accAll = () => {
     const s = new Set(payList());
     Object.keys(S.wallets || {}).forEach(k => s.add(k));
     moves(S).forEach(m => s.add(m.acc));
     return [...s];
   };
+  window.accNames = () => accAll().filter(n => !((S.accMeta || {})[n] || {}).arch);
   window.walletBalance = n => r2((+((S.wallets || {})[n] || {}).open || 0) + flows(S, n));
-  window.accTotal = () => r2(accNames().reduce((a, n) => a + walletBalance(n), 0));
+  window.accTotal = () => r2(accAll().reduce((a, n) => a + walletBalance(n), 0));
   window.accDefault = () => accNames().includes(UI.lastPay) ? UI.lastPay : ACC_CASH;
   window.accNeedsSetup = () => !S.accSet && ACC_MAIN.some(n => !(S.wallets || {})[n] || S.wallets[n].auto);
   window.accMoney = n => (n < 0 ? '−' : '') + money(Math.abs(n));
@@ -114,7 +123,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     },
     accLog(d) {
       const n = d.id, names = accNames();
-      const list = moves(S).filter(m => m.acc === n).sort((a, b) => b.date.localeCompare(a.date));
+      const since = sinceOf(S, n), list = moves(S).filter(m => m.acc === n && (!since || m.date >= since)).sort((a, b) => b.date.localeCompare(a.date));
       const rows = list.slice(0, 60).map(m => `<div class="item"><span><span class="mut">${esc(m.date)}</span> ${esc(m.label)}${m.ref && m.ref.inc ? `<select data-incacc="${esc(m.ref.inc)}" data-from="${esc(n)}" aria-label="الحساب اللي دخل عليه" style="display:block;width:auto;padding:4px 8px;margin-top:4px;font-size:13px">${names.map(x => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</span><span class="row"><b style="color:var(--${m.amt < 0 ? 'bad' : 'ok'});white-space:nowrap">${m.amt < 0 ? '−' : '+'}${fmt2(Math.abs(m.amt))}</b>${m.ref && m.ref.adj ? `<button type="button" class="btn bad sm" data-act="adjDel" data-id="${esc(m.ref.adj)}" data-acc="${esc(n)}" aria-label="إلغاء التسوية">✕</button>` : ''}</span></div>`).join('');
       const removable = !ACC_MAIN.includes(n) && !list.length && !walletBalance(n);
       const f = $('#dform');

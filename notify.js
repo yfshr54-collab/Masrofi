@@ -33,6 +33,7 @@
           body: auto ? 'افتح مصروفي عشان يتسجل من الحساب اللي اخترته.' : 'بعد ما تدفعه دوس «دفعت» في مصروفي.' });
         if (c.pre && !auto) { const pd = addDay(ds, -1); q.push({ id: 'fp:' + f.id + ':' + ds, at: tsOf(pd, '20:00'), until: endOf(pd), title: '⏰ بكرة ميعاد ' + name, body: 'جهّز المبلغ في الحساب اللي هتدفع منه.' }); }
       });
+      if (c.fixed) (window.reminderHooks || []).forEach(h => { try { h(ds, priv, x => q.push(x), endOf, tsOf, addDay); } catch (e) {} });
       if (c.evening && !(ds === today && S.expenses.some(e => e.date === today && !e.fid)))
         q.push({ id: 'ev:' + ds, at: tsOf(ds, c.eveAt), until: endOf(ds), title: '📝 سجّلت مصاريف النهاردة؟', body: 'ثواني وتسجل اللي صرفته عشان حساباتك تفضل مظبوطة.' });
     }
@@ -105,7 +106,7 @@
     const chk = (k, l) => `<label class="row" style="gap:10px;cursor:pointer;margin:6px 0"><input type="checkbox" data-nf="${k}" ${c[k] ? 'checked' : ''} ${on ? '' : 'disabled'} style="width:auto"><span>${l}</span></label>`;
     return `<div class="card"><h3>🔔 الإشعارات</h3>
       <div class="mut" style="margin-bottom:8px">${st}</div>
-      ${chk('fixed', '📌 يوم ميعاد كل مصروف ثابت (10 الصبح)')}
+      ${chk('fixed', '📌 مواعيد الثابت والجمعيات وسداد الكارت (10 الصبح)')}
       ${chk('pre', '⏰ قبل الميعاد بيوم (8 بالليل)')}
       ${chk('evening', '📝 تذكير آخر اليوم لو ما سجلتش مصاريف')}
       <label class="row" style="gap:10px;margin:6px 0"><span>ميعاد تذكير آخر اليوم</span><input type="time" id="nfEve" value="${esc(c.eveAt)}" ${on ? '' : 'disabled'} style="width:auto"></label>

@@ -3,7 +3,7 @@
   /* ---------- الرئيسية: «الفاضل معايا» بس، والباقي المستخدم يختاره ---------- */
   const CARDS = [
     ['summary', '🧾 ملخص الشهر بالتفصيل'], ['daily', '📅 تقدر تصرف كام في اليوم'],
-    ['forecast', '🔮 توقع آخر الشهر'], ['budgets', '🚦 ميزانيات الأنواع (كاملة)'], ['season', '🌙 المواسم'], ['income', '💵 الدخل'], ['donut', '🍩 المصاريف حسب النوع'],
+    ['forecast', '🔮 توقع آخر الشهر'], ['budgets', '🚦 ميزانيات الأنواع (كاملة)'], ['upcoming', '📆 الجاي في 7 أيام'], ['season', '🌙 المواسم'], ['income', '💵 الدخل'], ['donut', '🍩 المصاريف حسب النوع'],
     ['history', '📈 آخر 6 شهور'], ['debts', '💳 الديون'], ['goals', '🎯 المدخرات'], ['tips', '💡 الملاحظات']
   ];
   const shown = () => UI.homeShow || {};
@@ -45,7 +45,7 @@
   A.homeCfg = () => {
     const f = $('#dform');
     f.innerHTML = '<h2 style="margin-top:0">⚙️ تخصيص الرئيسية</h2><div class="mut" style="margin-bottom:6px">«إجمالي فلوسي» وأرصدة الحسابات ظاهرين دايماً. علّم على اللي عايز تشوفه معاه.</div>' +
-      CARDS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx);padding:7px 0;margin:0"><input type="checkbox" name="${k}" style="width:20px;height:20px;flex:none" ${shown()[k] ? 'checked' : ''}> ${l}</label>`).join('') +
+      CARDS.map(([k, l]) => `<label style="display:flex;align-items:center;gap:10px;font-size:15px;color:var(--tx);padding:7px 0;margin:0"><input type="checkbox" name="${k}" style="width:20px;height:20px;flex:none" ${(k in shown() ? shown()[k] : k === 'upcoming') ? 'checked' : ''}> ${l}</label>`).join('') +
       '<div class="row" style="margin-top:12px"><button class="btn" style="flex:1">حفظ</button><button type="button" class="btn sec" id="dcancel">إلغاء</button></div>';
     f.onsubmit = e => {
       e.preventDefault();
