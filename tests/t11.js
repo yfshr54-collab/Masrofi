@@ -54,7 +54,7 @@ const {launch,prep}=require('./common');
   await p.waitForTimeout(250);await p.evaluate(()=>$('#dlg').close());
   eq('رجع المرتب',await bal(),[19200,18700,450,38350]);
   // 9) يفضل زي ما هو بعد إعادة الفتح
-  await p.reload();await prep(p);
+  await p.waitForTimeout(400);await p.reload();await prep(p);
   eq('بعد إعادة الفتح',await bal(),[19200,18700,450,38350]);
   eq('الإجمالي في الرئيسية',(await p.textContent('#htotal')).trim().split(' ')[0],await p.evaluate(()=>fmt(38350)));
   await p.screenshot({path:out+'/acc-home.png',fullPage:true});
@@ -65,7 +65,7 @@ const {launch,prep}=require('./common');
     income:[{id:'n1',month:m,label:'المرتب',amount:9000},{id:'n2',month:m,label:'حافز',amount:500,wallet:'حساب بنكي'}],
     expenses:[{id:'e1',amount:100,cat:c,date:m+'-01',note:'a',pay:'حساب بنكي'},{id:'e2',amount:70,cat:c,date:m+'-01',note:'b',pay:'محفظة إلكترونية'},{id:'e3',amount:40,cat:c,date:m+'-01',note:'c'},{id:'e4',amount:60,cat:c,date:m+'-01',note:'d',pay:'كاش'}],
     wallets:{'حساب بنكي':{open:1000}},transfers:[]})));UI.lastPay='حساب بنكي';saveUI()});
-  await p.reload();await prep(p);
+  await p.waitForTimeout(400);await p.reload();await prep(p);
   // Instapay: 1000 + 500 - 100 = 1400 (كان متتبّع) ، والباقي يبدأ من صفر
   eq('أرصدة بعد الترقية',await bal(),[0,1400,0,1400]);
   eq('عدد السجلات',await p.evaluate(()=>[S.income.length,S.expenses.length]),[2,4]);
