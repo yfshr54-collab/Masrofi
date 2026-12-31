@@ -40,7 +40,7 @@ await p.evaluate(()=>{tab='goal';render()});await p.click('[data-act=gamEdit]');
 eq('«مقدم» من الفورم',await p.evaluate(()=>S.gam[0].pre),1);
 
 // ---------- 3) الترتيب ----------
-const drag=async(from,to)=>{await p.locator(to).scrollIntoViewIfNeeded();const a=await p.locator(from).boundingBox(),b=await p.locator(to).boundingBox();const x=a.x+a.width-14,y=a.y+8;await p.mouse.move(x,y);await p.mouse.down();await p.waitForTimeout(550);for(let i=1;i<=10;i++){await p.mouse.move(x,y+(b.y-4-y)*i/10);await p.waitForTimeout(25)}await p.waitForTimeout(150);await p.mouse.up();await p.waitForTimeout(450)};
+const drag=async(from,to)=>{await p.waitForTimeout(400);await p.locator(to).scrollIntoViewIfNeeded();const a=await p.locator(from).boundingBox(),b=await p.locator(to).boundingBox();const x=a.x+a.width-14,y=a.y+8;await p.mouse.move(x,y);await p.mouse.down();await p.waitForTimeout(550);for(let i=1;i<=10;i++){await p.mouse.move(x,y+(b.y-4-y)*i/10);await p.waitForTimeout(25)}await p.waitForTimeout(150);await p.mouse.up();await p.waitForTimeout(450)};
 await p.evaluate(()=>{const t=todayStr();S.notes=['أ','ب','ج'].map((x,i)=>({id:'n'+i,date:t,text:x,ts:i}));S.notes.push({id:'old',date:'2026-01-01',text:'قديم',ts:0});S.goals=[];S.gam=[];S.debts=[];save();tab='notes';render()});
 const ids=(sel,k)=>p.evaluate(([s,k])=>[...document.querySelectorAll(s)].map(e=>e.dataset[k||'id']),[sel,k]);
 eq('ملاحظات: الجديد فوق',await ids('#nlist [data-act=noteEdit]'),['n2','n1','n0','old']);
