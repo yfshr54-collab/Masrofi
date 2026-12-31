@@ -1,7 +1,7 @@
 // اختبار 1: شروط التثبيت + Service Worker + زر التثبيت
 const {chromium,devices}=require('playwright');
 (async()=>{
-const b=await chromium.launch({proxy:{server:process.env.HTTPS_PROXY,bypass:'localhost,127.0.0.1'}});
+const b=await chromium.launch(process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY,bypass:'localhost,127.0.0.1'}}:{});
 const ctx=await b.newContext({...devices['Pixel 7']});
 const p=await ctx.newPage();const errs=[];
 p.on('console',m=>{if(m.type()==='error'||m.type()==='warning')errs.push(m.type()+': '+m.text())});

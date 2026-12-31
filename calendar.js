@@ -26,9 +26,9 @@
     for (let m = cur; m <= to.slice(0, 7); m = addM(m, 1)) {
       // الجمعيات
       (S.gam || []).forEach(g => {
-        const i = gamInfo(g), d = dayIn(m, g.day);
-        if (i.ms.includes(m) && !(g.inst || []).some(p => p.m === m) && d <= to && (d >= today || m === cur)) put(d, -g.amount, 'قسط ' + g.name, '🤝');
-        if (!g.got && i.turn === m && d <= to && (d >= today || m === cur)) put(d, +i.total, 'قبض ' + g.name, '🎉');
+        const i = gamInfo(g), x = gamLab(g, m), d = gamDue(g, x);
+        if (i.ms.includes(x) && !(g.inst || []).some(p => p.m === x) && d <= to && (d >= today || m === cur)) put(d, -g.amount, 'قسط ' + g.name, '🤝');
+        if (!g.got && i.turn === x && d <= to && (d >= today || m === cur)) put(d, +i.total, 'قبض ' + g.name, '🎉');
       });
       // الكروت الائتمانية
       accNames().filter(accIsCredit).forEach(n => {
@@ -38,7 +38,7 @@
       });
     }
     // الجمعيات المتأخرة من شهور فاتت
-    (S.gam || []).forEach(g => gamInfo(g).late.filter(m => m < cur).forEach(m => put(dayIn(m, g.day), -g.amount, 'قسط ' + g.name + ' (' + mName(m) + ')', '🤝')));
+    (S.gam || []).forEach(g => gamInfo(g).late.forEach(m => put(gamDue(g, m), -g.amount, 'قسط ' + g.name + ' (' + mName(m) + ')', '🤝')));
     // الدخل الثابت
     recIncExpected(today, to).forEach(x => put(x.date, +x.r.amount, x.r.label, '💰'));
     return out.sort((a, b) => a.date.localeCompare(b.date) || a.amt - b.amt);

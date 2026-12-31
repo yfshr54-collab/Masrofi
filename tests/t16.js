@@ -75,7 +75,7 @@ const fs=require('fs');
   await p.click('[data-act=gamPay]');await p.waitForSelector('#dform [name=m]');await submit();
   await p.click('[data-act=gamPay]');await p.waitForSelector('#dform [name=m]');await submit();
   eq('دفعت قسطين: الرصيد نزل 2000',await p.evaluate(()=>walletBalance('كاش')),cash0-2000);
-  eq('حساب الشهر: القسط ادخار مش مصروف',await p.evaluate(c0=>{const c=calc(CURM);return[c.saveNow-c0[0],c.spent]},c0),[2000,await p.evaluate(()=>calc(CURM).spent)]);
+  eq('حساب الشهر: القسط ادخار، والمتأخر على شهره هو',await p.evaluate(c0=>{const c=calc(CURM);return[c.saveNow-c0[0],c.spent]},c0),[1000,await p.evaluate(()=>calc(CURM).spent)]);
   eq('مفيش متأخر، والشهر ده اتدفع',await p.evaluate(()=>{const i=gamInfo(S.gam[0]);return[i.late.length,i.paid,document.body.innerText.includes('قسط الشهر ده اتدفع')]}),[0,2,true]);
   await p.evaluate(()=>{S.gam[0].turn=2;render()});
   eq('دورك: زرار قبضت',await p.evaluate(()=>!!document.querySelector('[data-act=gamGot]')),true);

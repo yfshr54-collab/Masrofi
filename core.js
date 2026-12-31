@@ -29,11 +29,12 @@
   let busy = false;
   const R = window.render;
   window.render = function () {
+    msReset();
     if (!busy && !LOCKED && !LOADING) { busy = true; run('beforeRender'); busy = false; }
     if (window.accMemo) accMemo(true);
     try { return R.apply(this, arguments); }
     finally { if (window.accMemo) accMemo(false); if (!busy) { busy = true; run('afterRender'); busy = false; } }
   };
   const SV = window.save;
-  window.save = function () { if (window.accMemo) accMemo('reset'); const r = SV.apply(this, arguments); if (!LOCKED) run('afterSave'); return r; };
+  window.save = function () { msReset(); if (window.accMemo) accMemo('reset'); const r = SV.apply(this, arguments); if (!LOCKED) run('afterSave'); return r; };
 })();

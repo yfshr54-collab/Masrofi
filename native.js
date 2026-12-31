@@ -17,6 +17,8 @@ window.MZN = null;
     notifAsk: () => call('notifAsk'),
     notifTest: () => N.notifTest(),
     open: url => N.open(url),
+    update: (v, prog) => { window.MZN.prog = prog; return call('update', v); }, // ok | perm | cancel | wait | net | bad
+    prog: null,
     bioReady: () => N.bioReady(),
     async bio() { const r = await call('bio'); if (r === 'ok') return true; throw r === 'cancel' ? err('NotAllowedError', 'اتلغت') : err('Error', String(r).replace(/^error:?/, '') || 'البصمة ما اشتغلتش'); }
   };

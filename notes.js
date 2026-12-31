@@ -10,7 +10,8 @@
   const row = n => `<div class="item nrow"><span class="ntx" dir="auto">${show(n.text)}</span><span class="row"><button class="btn sec sm" data-act="noteEdit" data-id="${esc(n.id)}" aria-label="تعديل الملاحظة">✎</button><button class="btn bad sm" data-act="noteDel" data-id="${esc(n.id)}" aria-label="حذف الملاحظة">✕</button></span></div>`;
   const head = d => (d === todayStr() ? 'النهاردة — ' : d === addD(todayStr(), -1) ? 'امبارح — ' : '') + dayName(d) + ' ' + shortD(d) + ' ' + d.slice(0, 4);
   function results() {
-    const w = normAr(q).trim(), l = list().filter(n => !w || normAr(n.text).includes(w)).sort((a, b) => b.date.localeCompare(a.date) || (b.ts || 0) - (a.ts || 0));
+    // جوه اليوم الواحد: آخر القايمة فوق، والسحب بيبدّل الأماكن (reorder.js)
+    const w = normAr(q).trim(), l = list().slice().reverse().filter(n => !w || normAr(n.text).includes(w)).sort((a, b) => b.date.localeCompare(a.date));
     if (!l.length) return empty(w ? 'مفيش ملاحظة فيها الكلام ده.' : 'لسه مفيش ملاحظات. اكتب مثلاً: «في البيت 2000 وأنا معايا 500».');
     const by = new Map(); l.forEach(n => { if (!by.has(n.date)) by.set(n.date, []); by.get(n.date).push(n); });
     return [...by].map(([d, ns]) => `<div class="card"><h3>📅 ${head(d)}</h3>${ns.map(row).join('')}</div>`).join('');
@@ -44,7 +45,7 @@
   // ملاحظات اليوم بتظهر في تاب «اليومي» كمان
   const oldDay = window.viewDay;
   window.viewDay = function () {
-    const h = oldDay.apply(this, arguments), d = D || todayStr(), l = list().filter(n => n.date === d);
+    const h = oldDay.apply(this, arguments), d = D || todayStr(), l = list().filter(n => n.date === d).reverse();
     return l.length ? h.replace('<button type="button" class="fab', x => `<div class="card" id="dnotes"><h3>🗒️ ملاحظات اليوم</h3>${l.map(row).join('')}</div>` + x) : h;
   };
   const st = document.createElement('style');

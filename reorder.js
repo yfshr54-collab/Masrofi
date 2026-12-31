@@ -38,7 +38,7 @@
     const els = items(); if (!els.length) return;
     const ks = keys(els), L = lay(), saved = L.order[tab];
     if (saved && saved.length && els.length > 1) {
-      const known = els.map((e, i) => i).filter(i => saved.includes(ks[i]));
+      const known = els.map((e, i) => i).filter(i => saved.includes(ks[i]) && !els[i].dataset.ent); // كروت الديون والأهداف والجمعيات ترتيبها في البيانات نفسها
       const sorted = known.slice().sort((a, b) => saved.indexOf(ks[a]) - saved.indexOf(ks[b]));
       const out = els.slice(); known.forEach((pos, n) => { out[pos] = els[sorted[n]]; });
       if (!out.every((e, i) => e === els[i])) { const anchor = els[els.length - 1].nextSibling, par = els[0].parentNode; out.forEach(e => par.insertBefore(e, anchor)); }
@@ -115,7 +115,19 @@
   }
 
   /* ---------- القوائم اللي تتعمل ليها إعادة ترتيب ---------- */
+  // بدّل أماكن العناصر دي جوه S[k] حسب الترتيب الجديد، والباقي مكانه (rev: المعروض الأحدث فوق)
+  function permute(k, ids, rev) {
+    const a = S[k]; if (!Array.isArray(a)) return; ids = rev ? ids.slice().reverse() : ids;
+    const by = new Map(a.map(x => [x.id, x])), at = []; a.forEach((x, i) => { if (ids.includes(x.id)) at.push(i); });
+    if (at.length === ids.length) at.forEach((i, n) => { a[i] = by.get(ids[n]); });
+  }
+  const rowList = (k, act, msg, rev) => ({ sel: '.item', ok: r => r.querySelector(`[data-act="${act}"]`) && r.closest('#app') && r.closest('.card'), done(rows) {
+    permute(k, rows.map(r => r.querySelector(`[data-act="${act}"]`).dataset.id), rev); save(); toast('✅ اتحفظ ترتيب ' + msg); render(); } });
   const lists = {
+    note: rowList('notes', 'noteEdit', 'الملاحظات', true),
+    inc: rowList('income', 'incEdit', 'الدخل', true),
+    fixed: rowList('fixed', 'editFixed', 'المصاريف الثابتة'),
+    rec: rowList('recInc', 'recEdit', 'الدخل الثابت'),
     acc: { sel: '.item[data-act="accLog"]', done(rows) {
       const names = rows.map(r => r.dataset.id), rest = accNames().filter(n => !names.includes(n));
       S.pays = names.concat(rest); save(); toast('✅ اتحفظ ترتيب الحسابات'); render(); } },
@@ -124,9 +136,7 @@
       S.cats = ids.map(id => S.cats.find(k => k.id === id)).filter(Boolean).concat(S.cats.filter(k => !ids.includes(k.id))); save(); toast('✅ اتحفظ ترتيب الأنواع'); render(); } },
     // مصاريف اليوم الواحد (تاب «اليومي»)
     exp: { sel: '.item', ok: r => tab === 'day' && r.querySelector('[data-act="editExpense"]') && r.closest('[data-fold="log"]'), done(rows) {
-      const ids = rows.map(r => r.querySelector('[data-act="editExpense"]').dataset.id).reverse(), at = []; // المعروض الأحدث فوق
-      const byId = new Map(S.expenses.map(e => [e.id, e])); S.expenses.forEach((e, i) => { if (ids.includes(e.id)) at.push(i); });
-      at.forEach((i, n) => { S.expenses[i] = byId.get(ids[n]); }); save(); toast('✅ اتحفظ ترتيب المصاريف'); } },
+      permute('expenses', rows.map(r => r.querySelector('[data-act="editExpense"]').dataset.id), true); save(); toast('✅ اتحفظ ترتيب المصاريف'); } },
     quick: { sel: '.item', ok: r => r.querySelector('[data-act="delQuick"]'), done(rows) {
       const idx = rows.map(r => +r.querySelector('[data-id]').dataset.id);
       S.quick = idx.map(i => S.quick[i]).filter(Boolean); save(); toast('✅ اتحفظ ترتيب الأزرار'); A.manageQuick(); if (AD) adQuickPaint(); } }
@@ -153,7 +163,12 @@
     const ac = t.closest('#addscr .adin > .card[id]');
     if (ac) return adItems().length < 2 || AD.review ? null : { el: ac, sibs: adItems, done() { lay().order.addscr = adItems().map(e => e.id); save(); toast('✅ اتحفظ الترتيب'); } };
     const c = t.closest('#app > *'); if (!c || !c.matches(CARD) || items().length < 2) return null;
-    return { el: c, sibs: items, done: saveOrder };
+    const k = c.dataset.ent;
+    if (k) {
+      const sibs = () => items().filter(e => e.dataset.ent === k); if (sibs().length < 2) return null;
+      return { el: c, sibs, done() { permute(k, sibs().map(e => e.dataset.id)); save(); toast(k === 'debts' ? '✅ اتحفظ ترتيب السداد' : '✅ اتحفظ الترتيب'); render(); } };
+    }
+    return { el: c, sibs: () => items().filter(e => !e.dataset.ent), done: saveOrder };
   };
   const dialogOpen = () => !!document.querySelector('dialog[open]');
 
@@ -215,7 +230,7 @@
   };
 
   const st = document.createElement('style');
-  st.textContent = '#app>*,.addscr .card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#app input,#app textarea,#app .ntx,.addscr input,.addscr textarea,.addscr pre{-webkit-user-select:text;user-select:text}.rdrag{position:relative;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:.97;outline:2px solid var(--pri)}body.rdon{touch-action:none;overscroll-behavior:none}' +
+  st.textContent = '#app>*,.addscr .card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#app input,#app textarea,.addscr input,.addscr textarea,.addscr pre{-webkit-user-select:text;user-select:text}.rdrag{position:relative;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:.97;outline:2px solid var(--pri)}body.rdon{touch-action:none;overscroll-behavior:none}' +
     '.rbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 16px}.rbar.edit{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:25;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}' +
     '.redit #app>.card,.redit #app>.call,.redit #app>details,.redit #app>section{outline:2px dashed var(--bd)}.rh{display:flex;align-items:center;gap:8px;margin:-4px -4px 10px;padding:4px 6px 4px 10px;background:rgba(15,118,110,.1);border-radius:10px;font-size:14px}.rg{flex:1;touch-action:none;cursor:grab;padding:10px 6px;font-weight:bold;color:var(--pri)}.rhid{opacity:.5}';
   document.head.appendChild(st);

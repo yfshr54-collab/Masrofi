@@ -87,7 +87,7 @@
       const date = g('date').value || todayStr(), note = g('note').value.trim(), st = store(), id = uid(), extra = { sref: a.hash };
       if (a.time) extra.t = a.time;
       if (c.kind === 'expense') S.expenses.push(Object.assign({ id, amount: c.amount, cat: g('cat').value, date, note, pay: c.acc }, extra));
-      else if (c.kind === 'income') S.income.push(Object.assign({ id, month: mOf(date), date, label: note || 'إيداع', amount: c.amount, wallet: c.acc }, extra));
+      else if (c.kind === 'income') S.income.push(msAuto(Object.assign({ id, month: mOf(date), date, label: note || 'إيداع', amount: c.amount, wallet: c.acc }, extra)));
       else { if (!Array.isArray(S.transfers)) S.transfers = []; S.transfers.push(Object.assign({ id, date, from: c.acc, to: c.to, amount: c.amount }, extra)); }
       if (a.bank) st.map[a.bank] = c.acc;
       st.seen[a.hash] = Date.now();

@@ -132,7 +132,7 @@
     const inc = S.income.filter(x => mIn(incM(x))).sort((a, b) => (a.date || a.month).localeCompare(b.date || b.month));
     const debtP = []; S.debts.forEach(d => (d.pays || []).forEach(p => { if (inR(p.date)) debtP.push({ d, p }); }));
     const goalP = []; S.goals.forEach(g => (g.contribs || []).forEach(p => { if (inR(p.date)) goalP.push({ g, p }); }));
-    const gamP = []; (S.gam || []).forEach(g => (g.inst || []).forEach(p => { if (inR(p.date)) gamP.push({ g, p }); }));
+    const gamP = []; (S.gam || []).forEach(g => (g.inst || []).forEach(p => { if (mIn(p.m || mOf(p.date))) gamP.push({ g, p }); }));
     const sumA = a => r2(a.reduce((s, x) => s + (+x.amount || 0), 0));
     const spent = sumA(ex), income = sumA(inc), fixed = sumA(ex.filter(e => e.fid)), dp = r2(debtP.reduce((a, x) => a + x.p.amount, 0)), gp = r2(goalP.reduce((a, x) => a + x.p.amount, 0)), mp = r2(gamP.reduce((a, x) => a + x.p.amount, 0));
     const sheets = [];

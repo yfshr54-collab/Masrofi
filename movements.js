@@ -17,11 +17,13 @@
       { k: 'label', l: 'النوع', v: x.label || 'دخل' },
       { k: 'amount', l: 'المبلغ', t: 'number', v: x.amount },
       { k: 'date', l: 'التاريخ', t: 'date', v: x.date || mFirst(x.month) },
+      { k: 'sm', l: '📅 القبض ده بداية شهر جديد؟', t: 'select', opts: SMOPT, v: x.sm ? '1' : '' },
       accPick('wallet', 'دخل على أنهي حساب؟', x.wallet || ACC_BANK)
     ], o => {
       if (!(o.amount > 0)) { toast('اكتب مبلغ صحيح'); return; }
-      Object.assign(x, { label: o.label.trim() || 'دخل', amount: r2(o.amount), date: o.date, month: mOf(o.date), wallet: o.wallet });
-      save(); render(); toast('✅ اتعدّل الدخل • ' + mName(x.month));
+      Object.assign(x, { label: o.label.trim() || 'دخل', amount: r2(o.amount), date: o.date, wallet: o.wallet });
+      delete x.sm; msReset(); x.month = mOf(o.date); const ok = o.sm !== '1' || msMark(x);
+      save(); render(); toast(ok ? '✅ اتعدّل الدخل • ' + mName(x.month) : SMNO);
     }, delBtn('incDel', x.id, 'حذف الدخل ده'));
   };
   A.incDel = d => { close(); askC('حذف الدخل ده؟ المبلغ هيتشال من رصيد الحساب.', () => { S.income = S.income.filter(x => x.id !== d.id); save(); render(); toast('اتمسح الدخل'); }, 'حذف'); };
@@ -136,12 +138,12 @@
   };
 
   /* ---------- بداية الشهر ---------- */
-  A.monthStart = () => openForm('📅 شهرك بيبدأ يوم كام؟', [{ k: 'd', l: 'يوم نزول المرتب', t: 'select', opts: Array.from({ length: 28 }, (_, i) => [i + 1, i ? 'يوم ' + (i + 1) : 'يوم 1 (الشهر العادي)']), v: msDay() }], o => {
-    setMonthStart(o.d); save(); render(); toast(msDay() === 1 ? '📅 رجع الشهر العادي' : '📅 ' + mName(CURM) + ': ' + mRange(CURM));
-  }, '<div class="mut" style="font-size:13.5px;margin-top:8px;line-height:1.7">المصاريف والميزانيات و«الفاضل» هيتحسبوا من اليوم ده للي قبله في الشهر اللي بعده. مثلاً لو اخترت 25، شهر يناير يبقى من 25 ديسمبر لـ 24 يناير. مفيش حاجة في بياناتك بتتغير، وتقدر ترجعه في أي وقت.</div>');
+  A.monthStart = () => openForm('📅 شهرك بيبدأ يوم كام؟', [{ k: 'd', l: 'يوم نزول المرتب المعتاد', t: 'select', opts: Array.from({ length: 28 }, (_, i) => [i + 1, i ? 'يوم ' + (i + 1) : 'يوم 1 (الشهر العادي)']), v: msDay() }], o => {
+    setMonthStart(o.d); save(); render(); toast(msPlain() ? '📅 رجع الشهر العادي' : '📅 ' + mName(CURM) + ': ' + mRange(CURM));
+  }, '<div class="mut" style="font-size:13.5px;margin-top:8px;line-height:1.7">المصاريف والميزانيات و«الفاضل» هيتحسبوا من اليوم ده للي قبله في الشهر اللي بعده. مثلاً لو اخترت 25، شهر يناير يبقى من 25 ديسمبر لـ 24 يناير. لو القبض نزل بدري أو اتأخر، سجّله بتاريخه واختار «بداية شهر جديد»، والشهر هيبدأ من يومها. مفيش حاجة في بياناتك بتتغير، وتقدر ترجعه في أي وقت.</div>');
   const oldCards = window.viewMoreCards;
   window.viewMoreCards = function () {
-    return oldCards.apply(this, arguments) + `<div class="card"><h3>📅 بداية الشهر</h3><div class="mut" style="margin-bottom:8px">${msDay() === 1 ? 'شهرك بيبدأ يوم 1.' : `شهرك بيبدأ يوم ${msDay()}. دلوقتي ${mName(CURM)}: ${mRange(CURM)}.`}</div><button class="btn" data-act="monthStart">غيّر يوم البداية</button></div>`;
+    return oldCards.apply(this, arguments) + `<div class="card"><h3>📅 بداية الشهر</h3><div class="mut" style="margin-bottom:8px">${msPlain() ? 'شهرك بيبدأ يوم 1.' : `شهرك بيبدأ مع كل قبض، والمعتاد يوم ${msDay()}. دلوقتي ${mName(CURM)}: ${mRange(CURM)}.`} لو القبض نزل في يوم مختلف، سجّله من «+ دخل» واختار «بداية شهر جديد».<br></div><button class="btn" data-act="monthStart">غيّر يوم البداية</button></div>`;
   };
   render();
 })();

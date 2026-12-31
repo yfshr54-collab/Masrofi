@@ -163,7 +163,7 @@
    * ===================================================================== */
   const UPD = { state: 'idle', current: '', remote: '', notes: '', err: '' };
   window.UPD_STATE = UPD;
-  const SITE = 'https://yfshr54-collab.github.io/Masrofi/', APK = 'https://github.com/yfshr54-collab/Masrofi/releases/latest';
+  const SITE = 'https://yfshr54-collab.github.io/Masrofi/';
   const SWURL = () => (MZN ? SITE : '') + 'service-worker.js?check=' + Date.now();
   const swOK = () => !!MZN || 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
 
@@ -213,7 +213,7 @@
       <div class="item"><span>الإصدار الحالي</span><b dir="ltr">${esc(UPD.current || '—')}</b></div>
       <div class="item"><span>الإصدار الجديد</span><b dir="ltr">${esc(UPD.remote)}</b></div>
       ${UPD.notes ? `<div class="mut" style="margin:10px 0 0"><b>الجديد:</b> ${esc(UPD.notes)}</div>` : ''}
-      <div class="mut" style="margin:10px 0">بياناتك ومحرك الصوت مش هيتأثروا. ${MZN ? 'هتتفتح صفحة التنزيل: نزّل ملف الـ APK الجديد وثبّته فوق الحالي.' : 'محتاج نت لحد ما التحديث يخلص.'}</div>
+      <div class="mut" style="margin:10px 0">بياناتك ومحرك الصوت مش هيتأثروا. ${MZN ? 'هينزل هنا جوه التطبيق، وبعدها دوس «تثبيت» أو «تحديث». أول مرة أندرويد هيطلب إذن التثبيت لمصروفي.' : 'محتاج نت لحد ما التحديث يخلص.'}</div>
       <p style="margin:8px 0 12px"><b>تحب تحدّث دلوقتي؟</b></p>
       <div class="row"><button type="button" class="btn" id="updYes" style="flex:1">🔄 تحديث الآن</button><button type="button" class="btn sec" id="updNo">لاحقاً</button></div>`;
     f.onsubmit = e => e.preventDefault();
@@ -221,8 +221,17 @@
     $('#updYes').onclick = () => { $('#dlg').close(); applyUpdate(); };
     if (!$('#dlg').open) $('#dlg').showModal();
   }
+  // أندرويد: بينزّل الـ APK جوه التطبيق ويفتح شاشة التثبيت. النظام بيرفض أي ملف مش بنفس التوقيع، والبيانات بتفضل
+  async function nativeUpdate() {
+    if (UPD.state === 'updating') return;
+    UPD.state = 'updating'; UPD.err = ''; UPD.pct = 0; paintUpd();
+    const r = await MZN.update(UPD.remote.replace(/^v/, ''), p => { UPD.pct = p; const el = document.getElementById('updPct'); if (el) el.textContent = p + '%'; });
+    const MSG = { perm: 'لازم تسمح لمصروفي يثبّت التحديث. دوس «تحديث الآن» تاني وفعّل «السماح من هذا المصدر».', wait: 'النسخة الجديدة لسه بتتجهز. جرّب تاني بعد شوية.', net: 'التنزيل ما كملش. اتأكد من النت وجرّب تاني.', bad: 'الملف اللي نزل مش سليم. جرّب تاني.' };
+    if (MSG[r]) { UPD.state = 'error'; UPD.err = MSG[r]; } else UPD.state = 'available';
+    paintUpd();
+  }
   async function applyUpdate() {
-    if (MZN) { MZN.open(APK); return; } // أندرويد بيثبّت النسخة الجديدة فوق القديمة والبيانات بتفضل
+    if (MZN) return nativeUpdate();
     UPD.state = 'updating'; UPD.err = ''; paintUpd();
     try {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -281,8 +290,8 @@
       case 'none': body = '<div class="mut">✅ إنت على آخر إصدار. مفيش تحديث متاح.</div>'; break;
       case 'offline': body = '<div class="mut">📴 مفيش نت دلوقتي، فمش قادرين نشوف لو في تحديث. التطبيق شغال عادي من غير نت.</div>'; break;
       case 'available': body = `<div class="mut" style="margin-bottom:8px">🆕 في تحديث متاح: <b dir="ltr">${esc(UPD.remote)}</b>${UPD.notes ? '<br>' + esc(UPD.notes) : ''}</div><button class="btn" data-act="updAsk">🔄 تحديث الآن</button>`; break;
-      case 'updating': body = '<div class="mut">⏳ بنحمّل التحديث… التطبيق هيعيد التشغيل لوحده لما يخلص.</div>'; break;
-      case 'error': body = `<div class="vfail" role="alert" style="margin:0 0 8px"><b>⚠️ ${esc(UPD.err)}</b></div>`; break;
+      case 'updating': body = '<div class="mut">⏳ بنحمّل التحديث… ' + (MZN ? `<b id="updPct">${UPD.pct || 0}%</b>` : 'التطبيق هيعيد التشغيل لوحده لما يخلص.') + '</div>'; break;
+      case 'error': body = `<div class="vfail" role="alert" style="margin:0 0 8px"><b>⚠️ ${esc(UPD.err)}</b></div>${MZN && UPD.remote && UPD.remote !== UPD.current ? '<button class="btn" data-act="updAsk">🔄 تحديث الآن</button> ' : ''}`; break;
       default: body = '';
     }
     const again = ['none', 'offline', 'error'].includes(UPD.state) ? '<button class="btn sec sm" data-act="updCheck" style="margin-top:8px">🔍 دوّر تاني</button>' : '';

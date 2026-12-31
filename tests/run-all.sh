@@ -4,7 +4,7 @@
 # JOBS=عدد الاختبارات اللي تشتغل مع بعض (الافتراضي 4)
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(dirname "$HERE")"; OUT="${OUT:-/tmp/masrofi-test}"
-TESTS=("$@"); [ ${#TESTS[@]} -eq 0 ] && TESTS=(t1 t3 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21)
+TESTS=("$@"); [ ${#TESTS[@]} -eq 0 ] && TESTS=(t1 t3 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21 t22)
 mkdir -p "$OUT/www" "$OUT/log"; ln -sfn "$ROOT" "$OUT/www/Masrofi"; rm -f "$OUT"/log/*.log "$OUT"/log/*.fail
 for f in "$ROOT"/*.js; do node --check "$f" || exit 1; done
 SRV=""

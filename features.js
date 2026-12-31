@@ -278,7 +278,7 @@
   const origCommit = window.adCommit;
   window.adCommit = function (drafts, date) {
     const inc = drafts.filter(d => d.kind === 'income'), exp = drafts.filter(d => d.kind !== 'income');
-    inc.forEach(d => { const x = { id: uid(), month: mOf(date), date, label: (d.note || '').trim() || 'دخل', amount: d.amount, wallet: d.pay || ACC_BANK }; S.income.push(x); });
+    inc.forEach(d => { const x = { id: uid(), month: mOf(date), date, label: (d.note || '').trim() || 'دخل', amount: d.amount, wallet: d.pay || ACC_BANK }; S.income.push(msAuto(x)); });
     const incMsg = inc.length ? '💰 اتسجل دخل ' + fmt2(sum(inc, 'amount')) : '';
     if (exp.length) { origCommit(exp, date); if (incMsg) setTimeout(() => toast(incMsg), 50); return; }
     if (!inc.length) return;
@@ -314,73 +314,96 @@
       img.src = url;
     });
   }
-  const rcGet = id => tx('receipts', 'readonly', st => st.get(id));
-  async function rcPut(id, blob) { await tx('receipts', 'readwrite', st => st.put(blob, id)); RCPT.add(id); }
-  async function rcDel(id) { await tx('receipts', 'readwrite', st => st.delete(id)); RCPT.delete(id); }
-
-  // خانة الصورة في شاشة الإضافة اليدوية والتعديل
-  let rcURL = null;
-  const rcBox = () => {
-    const has = AD && (AD.rcpt || (AD.edit && RCPT.has(AD.edit) && !AD.rcptDel));
-    return `<div class="rcbox" id="rcbox" style="margin-top:12px"><label for="rcIn">🧾 صورة الفاتورة (اختياري)</label>
-      ${has ? `<div class="row" style="gap:10px;align-items:center"><img id="rcPrev" alt="صورة الفاتورة" style="width:64px;height:64px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#ddd);cursor:pointer" data-act="rcPreview"><button type="button" class="btn bad sm" data-act="rcRemove">شيل الصورة</button></div>` : ''}
-      <input type="file" id="rcIn" accept="image/*" capture="environment" ${has ? 'hidden' : ''}>
-      <div class="mut" style="font-size:12.5px;margin-top:4px">بتتحفظ على الموبايل بس، ومش بتدخل في ملف النسخة الاحتياطية.</div></div>`;
-  };
-  async function rcPaintPrev() {
-    const im = document.getElementById('rcPrev'); if (!im || !AD) return;
-    let blob = AD.rcpt; if (!blob && AD.edit) { try { blob = await rcGet(AD.edit); } catch (e) {} }
-    if (!blob) return;
-    if (rcURL) URL.revokeObjectURL(rcURL); rcURL = URL.createObjectURL(blob); im.src = rcURL;
+  // كل مصروف ليه لحد 5 صور: القديم متخزن Blob واحد، والجديد قايمة Blobs
+  const RCMAX = 5, THUMB = new Map();
+  const rcGet = async id => { const v = await tx('receipts', 'readonly', st => st.get(id)); return !v ? [] : Array.isArray(v) ? v : [v]; };
+  async function rcDel(id) { await tx('receipts', 'readwrite', st => st.delete(id)); RCPT.delete(id); THUMB.delete(id); }
+  async function rcPut(id, pics) { if (!pics.length) return rcDel(id); await tx('receipts', 'readwrite', st => st.put(pics, id)); RCPT.add(id); THUMB.delete(id); }
+  // صورة صغيرة لقايمة المصاريف (بتتعمل مرة واحدة)
+  async function thumb(id) {
+    if (THUMB.has(id)) return THUMB.get(id);
+    const [b] = await rcGet(id); if (!b) return '';
+    const im = await createImageBitmap(b), c = document.createElement('canvas'), n = Math.min(im.width, im.height); c.width = c.height = 88;
+    c.getContext('2d').drawImage(im, (im.width - n) / 2, (im.height - n) / 2, n, n, 0, 0, 88, 88); im.close();
+    const u = c.toDataURL('image/jpeg', .7); THUMB.set(id, u); return u;
   }
+  onHook('afterRender', async () => { for (const im of document.querySelectorAll('img[data-rc]:not([src])')) { try { const u = await thumb(im.dataset.rc); if (u) im.src = u; } catch (e) {} } }, 60);
+
+  // خانة الصورة في الإضافة اليدوية والتعديل: AD.pics = الصور اللي على الشاشة، و AD.picsCh = اتغيرت
+  let urls = [];
+  const rcBox = () => {
+    const pics = AD && AD.pics || [];
+    return `<div class="rcbox" id="rcbox" style="margin-top:12px"><b style="font-size:14px">🧾 صورة الفاتورة أو الحاجة (اختياري)</b>
+      ${pics.length ? `<div class="rcs">${pics.map((b, i) => `<span><img data-rcp="${i}" data-act="rcPreview" data-id="${i}" alt="صورة ${i + 1}"><button type="button" data-act="rcRemove" data-id="${i}" aria-label="شيل الصورة">✕</button></span>`).join('')}</div>` : ''}
+      ${pics.length < RCMAX ? `<div class="row wrapx" style="margin-top:8px"><label class="btn sec sm" for="rcIn">📷 صوّر</label><label class="btn sec sm" for="rcGal">🖼️ من الصور</label></div>
+      <input type="file" id="rcIn" accept="image/*" capture="environment" hidden><input type="file" id="rcGal" accept="image/*" multiple hidden>` : ''}
+      <div class="mut" style="font-size:12.5px;margin-top:4px">على الموبايل بس. عشان تدخل في النسخة الاحتياطية خد «📦 نسخة كاملة بالصور».</div></div>`;
+  };
+  function rcPaintPrev() {
+    urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+    document.querySelectorAll('#rcbox img[data-rcp]').forEach(im => { const b = AD && AD.pics && AD.pics[+im.dataset.rcp]; if (b) urls.push(im.src = URL.createObjectURL(b)); });
+  }
+  const rcRepaint = () => { const b = document.getElementById('rcbox'); if (!b) return; const t = document.createElement('div'); t.innerHTML = rcBox(); b.replaceWith(t.firstElementChild); rcPaintPrev(); };
   const origManual = window.adManual;
   window.adManual = function () {
-    const h = origManual(), mark = '<div class="row" style="margin-top:14px"><button type="button" class="btn" style="flex:1" data-act="saveExpense">';
-    const i = h.indexOf(mark);
-    if (i < 0) return h;
+    const h = origManual(), i = h.indexOf('<label for="eCat">'); if (i < 0) return h;
+    if (AD && AD.edit && !AD.pics && RCPT.has(AD.edit)) { const a = AD; rcGet(a.edit).then(p => { if (AD === a && !a.pics) { a.pics = p; rcRepaint(); } }).catch(() => {}); }
     setTimeout(rcPaintPrev, 0);
     return h.slice(0, i) + rcBox() + h.slice(i);
   };
-  const rcRepaint = () => { const b = document.getElementById('rcbox'); if (!b) return; const t = document.createElement('div'); t.innerHTML = rcBox(); b.replaceWith(t.firstElementChild); rcPaintPrev(); };
+  // بترجّع الصور بعد التصغير، واللي ما اتفتحتش بنقول عليها
+  async function rcRead(files, room) {
+    const out = []; let bad = 0;
+    for (const f of [...files].slice(0, room)) { try { out.push(await shrinkImg(f, 1280, 0.72)); } catch (e) { bad++; } }
+    if (bad) toast('معرفتش أفتح الصورة، جرّب صورة تانية'); else if (files.length > room) toast('أقصى حاجة ' + RCMAX + ' صور للمصروف');
+    return { out, ok: !bad && files.length <= room };
+  }
   document.addEventListener('change', async e => {
-    if (!e.target || e.target.id !== 'rcIn' || !AD) return;
-    const f = e.target.files && e.target.files[0]; if (!f) return;
-    try { AD.rcpt = await shrinkImg(f, 1280, 0.72); AD.rcptDel = false; rcRepaint(); toast('🧾 الصورة جاهزة، هتتحفظ مع المصروف'); }
-    catch (x) { toast('معرفتش أفتح الصورة، جرّب صورة تانية'); }
+    const t = e.target; if (!t || (t.id !== 'rcIn' && t.id !== 'rcGal') || !AD || !t.files.length) return;
+    const a = AD; if (a.edit && !a.pics && RCPT.has(a.edit)) a.pics = await rcGet(a.edit);
+    const r = await rcRead(t.files, RCMAX - (a.pics || []).length); if (AD !== a || !r.out.length) return;
+    a.pics = (a.pics || []).concat(r.out); a.picsCh = true; rcRepaint(); if (r.ok) toast('🧾 الصورة جاهزة، هتتحفظ مع المصروف');
   });
 
   const origSave = A.saveExpense;
-  // وريني الصورة
-  function rcShow(id, blob) {
-    const url = URL.createObjectURL(blob), f = $('#dform'), x = id && S.expenses.find(e => e.id === id);
-    f.innerHTML = `<h2 style="margin-top:0">🧾 صورة الفاتورة</h2>${x ? `<div class="mut" style="margin-bottom:8px">${catOf(x.cat).icon} ${esc(catOf(x.cat).name)} • ${fmt2(x.amount)} ${CUR} • ${esc(x.date)}</div>` : ''}
-      <img src="${url}" alt="صورة الفاتورة" style="width:100%;max-height:65vh;object-fit:contain;border-radius:10px;background:#000">
-      <div class="row" style="margin-top:12px"><button type="button" class="btn sec" id="rcOk" style="flex:1">تم</button>${x ? '<button type="button" class="btn bad" id="rcDelB">🗑️ حذف الصورة</button>' : ''}</div>`;
+  const closeDlg = () => { if ($('#dlg').open) $('#dlg').close(); };
+  // عرض الصور (id = مصروف متسجل: ينفع تضيف وتحذف. من غيره = معاينة بس)
+  function rcShow(id, pics) {
+    const us = pics.map(b => URL.createObjectURL(b)), f = $('#dform'), x = id && S.expenses.find(e => e.id === id);
+    f.innerHTML = `<h2 style="margin-top:0">🧾 صورة الفاتورة</h2>${x ? `<div class="mut" style="margin-bottom:8px">${catOf(x.cat).icon} ${esc(catOf(x.cat).name)} • ${money(x.amount)} • ${esc(x.date)}</div>` : ''}
+      ${us.map((u, i) => `<div style="margin-bottom:10px"><img src="${u}" alt="صورة ${i + 1}" style="width:100%;max-height:65vh;object-fit:contain;border-radius:10px;background:#000">${x ? `<button type="button" class="btn bad sm" data-rm="${i}" style="margin-top:6px">🗑️ حذف الصورة</button>` : ''}</div>`).join('') || '<div class="mut">لسه مفيش صور للمصروف ده.</div>'}
+      ${x && pics.length < RCMAX ? '<div class="row wrapx" style="margin-top:10px"><label class="btn sm" for="rvCam">📷 صوّر</label><label class="btn sec sm" for="rvGal">🖼️ من الصور</label></div><input type="file" id="rvCam" accept="image/*" capture="environment" hidden><input type="file" id="rvGal" accept="image/*" multiple hidden>' : ''}
+      <button type="button" class="btn sec" id="rcOk" style="width:100%;margin-top:12px">تم</button>`;
     f.onsubmit = e => e.preventDefault();
-    const done = () => { $('#dlg').close(); URL.revokeObjectURL(url); };
-    $('#rcOk').onclick = done;
-    const d = $('#rcDelB'); if (d) d.onclick = () => { done(); askC('حذف صورة الفاتورة؟', async () => { await rcDel(id); toast('اتمسحت الصورة'); render(); }, 'حذف'); };
-    $('#dlg').showModal();
+    $('#dlg').addEventListener('close', () => us.forEach(u => URL.revokeObjectURL(u)), { once: true });
+    $('#rcOk').onclick = closeDlg;
+    const put = async (np, msg) => { try { await rcPut(id, np); if (msg) toast(msg); } catch (e) { toast('⚠️ الصورة ما اتحفظتش: ' + (e.message || e)); } render(); };
+    f.querySelectorAll('[data-rm]').forEach(b => { b.onclick = () => { closeDlg(); askC('حذف الصورة دي؟', () => put(pics.filter((_, i) => i !== +b.dataset.rm), 'اتمسحت الصورة'), 'حذف'); }; });
+    ['rvCam', 'rvGal'].forEach(k => { const n = document.getElementById(k); if (n) n.onchange = async () => { const r = await rcRead(n.files, RCMAX - pics.length); if (!r.out.length) return; closeDlg(); await put(pics.concat(r.out), r.ok ? '🧾 اتحفظت الصورة' : ''); }; });
+    if (!$('#dlg').open) $('#dlg').showModal();
   }
+  window.rcAdd = true;
+  const rcOpen = async d => { try { const p = await rcGet(d.id); closeDlg(); rcShow(d.id, p); } catch (e) { toast('معرفتش أفتح الصورة'); } };
   Object.assign(A, {
     async saveExpense() {
-      const pend = AD && AD.rcpt, drop = AD && AD.rcptDel, edit = AD && AD.edit, before = new Set(S.expenses.map(x => x.id));
+      const pics = AD && AD.picsCh && AD.pics, edit = AD && AD.edit, before = new Set(S.expenses.map(x => x.id));
       origSave.apply(A, arguments);
       if (AD && document.getElementById('addscr')) return; // ما اتحفظش (مبلغ غلط مثلاً)
       const id = edit || (S.expenses.find(x => !before.has(x.id)) || {}).id;
-      if (!id) return;
-      try { if (pend) await rcPut(id, pend); else if (drop && edit) await rcDel(id); } catch (e) { toast('⚠️ الصورة ما اتحفظتش: ' + (e.message || e)); }
-      if (pend || drop) render();
+      if (!id || !pics) return;
+      try { await rcPut(id, pics); } catch (e) { toast('⚠️ الصورة ما اتحفظتش: ' + (e.message || e)); }
+      render();
     },
-    rcRemove() { if (!AD) return; AD.rcpt = null; AD.rcptDel = !!AD.edit; rcRepaint(); },
-    async rcPreview() { let b = AD && AD.rcpt; if (!b && AD && AD.edit) b = await rcGet(AD.edit); if (b) rcShow(null, b); },
-    async rcView(d) { try { const b = await rcGet(d.id); if (b) rcShow(d.id, b); else { RCPT.delete(d.id); render(); toast('الصورة مش موجودة'); } } catch (e) { toast('معرفتش أفتح الصورة'); } }
+    rcRemove(d) { if (!AD || !AD.pics) return; AD.pics = AD.pics.filter((_, i) => i !== +d.id); AD.picsCh = true; rcRepaint(); },
+    rcPreview(d) { const b = AD && AD.pics && AD.pics[+d.id]; if (b) rcShow(null, [b]); },
+    rcAdd: rcOpen, rcView: rcOpen
   });
   const origRow = window.expRow;
   window.expRow = function (x) {
     const h = origRow(x);
     if (!RCPT.has(x.id)) return h;
-    return h.replace('<button class="btn sec sm" data-act="rowMenu"', `<button class="btn sec sm" data-act="rcView" data-id="${x.id}" aria-label="صورة الفاتورة">🧾</button><button class="btn sec sm" data-act="rowMenu"`);
+    // «إخفاء المبالغ» بيخفي صورة الفاتورة كمان
+    return h.replace('<div class="item"><span>', `<div class="item"><span><button type="button" class="rcth" data-act="rcView" data-id="${x.id}" aria-label="صورة الفاتورة">${HIDEAMT ? '🧾' : `<img data-rc="${x.id}" ${THUMB.has(x.id) ? `src="${THUMB.get(x.id)}"` : ''} alt="">`}</button> `);
   };
 
   /* =====================================================================
@@ -543,7 +566,7 @@
   const blobToURL = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
   async function fullBackup() {
     const raw = await rawData(), rc = {};
-    for (const id of RCPT) { try { const b = await rcGet(id); if (b) rc[id] = await blobToURL(b); } catch (e) {} }
+    for (const id of RCPT) { try { const b = await rcGet(id); if (b.length) { const u = await Promise.all(b.map(blobToURL)); rc[id] = u.length > 1 ? u : u[0]; } } catch (e) {} }
     const n = Object.keys(rc).length;
     const txt = JSON.stringify({ masrofiFull: 1, at: Date.now(), data: raw, receipts: rc });
     markBackup(); render();
@@ -553,8 +576,9 @@
   async function restoreReceipts(rc) {
     let n = 0;
     for (const [id, url] of Object.entries(rc || {})) {
-      if (!/^data:image\/(jpeg|png|webp);base64,/.test(url)) continue;
-      try { const b = await (await fetch(url)).blob(); await rcPut(id, b); n++; } catch (e) {}
+      const us = (Array.isArray(url) ? url : [url]).filter(u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u)).slice(0, RCMAX);
+      if (!us.length) continue;
+      try { await rcPut(id, await Promise.all(us.map(async u => (await fetch(u)).blob()))); n += us.length; } catch (e) {}
     }
     return n;
   }
@@ -576,7 +600,7 @@
 
   if (!document.getElementById('v23-css')) {
     const st = document.createElement('style'); st.id = 'v23-css';
-    st.textContent = '.mgrp{font-weight:bold;font-size:14px;opacity:.75;margin:16px 6px 6px}';
+    st.textContent = '.rcs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.rcs span{position:relative}.rcs img{width:72px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--bd);display:block}.rcs button{position:absolute;top:-6px;left:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--bad);color:#fff;font-weight:bold}.rcbox label.btn{margin:0;color:inherit;cursor:pointer}.rcth{border:0;background:none;padding:0;vertical-align:middle;font-size:22px;line-height:1}.rcth img{width:44px;height:44px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);display:block}.mgrp{font-weight:bold;font-size:14px;opacity:.75;margin:16px 6px 6px}';
     document.head.appendChild(st);
   }
 

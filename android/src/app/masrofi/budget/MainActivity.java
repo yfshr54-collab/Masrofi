@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
@@ -18,6 +19,7 @@ import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
 import android.print.PrintManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -35,6 +37,8 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 import org.json.JSONObject;
@@ -43,13 +47,15 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     static final String HOST = "appassets.androidplatform.net"; // نطاق محجوز من جوجل للملفات اللي جوه التطبيقات
     static final String HOME = "https://" + HOST + "/index.html";
-    private static final int FILE = 1, SAVE = 2, MIC = 3, NOTIF = 4;
+    private static final int FILE = 1, SAVE = 2, MIC = 3, NOTIF = 4, ALLOW = 5;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private File photo;
     private byte[] saveData;
-    private String saveCb, notifCb;
+    private String saveCb, notifCb, updCb;
+    private File apk;
+    private volatile boolean updBusy;
     private PermissionRequest micReq;
 
     @Override protected void onCreate(Bundle b) {
@@ -99,7 +105,7 @@ public class MainActivity extends Activity {
     private static final Map<String, String> MIME = new HashMap<String, String>();
     static {
         String[] m = { "html", "text/html", "js", "text/javascript", "mjs", "text/javascript", "css", "text/css", "json", "application/json", "wasm", "application/wasm",
-            "png", "image/png", "jpg", "image/jpeg", "jpeg", "image/jpeg", "svg", "image/svg+xml", "woff2", "font/woff2", "woff", "font/woff", "ttf", "font/ttf", "csv", "text/csv", "txt", "text/plain",
+            "apk", "application/vnd.android.package-archive", "png", "image/png", "jpg", "image/jpeg", "jpeg", "image/jpeg", "svg", "image/svg+xml", "woff2", "font/woff2", "woff", "font/woff", "ttf", "font/ttf", "csv", "text/csv", "txt", "text/plain",
             "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
         for (int i = 0; i < m.length; i += 2) MIME.put(m[i], m[i + 1]);
     }
@@ -167,6 +173,11 @@ public class MainActivity extends Activity {
                 cam.setClipData(android.content.ClipData.newRawUri("", out));
                 all.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { cam });
             }
+            // زرار «صوّر» بيفتح الكاميرا على طول
+            if (img && p.isCaptureEnabled()) {
+                Intent cam = (Intent) all.getParcelableArrayExtra(Intent.EXTRA_INITIAL_INTENTS)[0];
+                try { startActivityForResult(cam, FILE); return true; } catch (ActivityNotFoundException e) { /* مفيش كاميرا */ }
+            }
             try { startActivityForResult(all, FILE); } catch (ActivityNotFoundException e) { fileCb = null; cb.onReceiveValue(null); }
             return true;
         }
@@ -187,6 +198,8 @@ public class MainActivity extends Activity {
             }
             saveData = null;
             reply(saveCb, r);
+        } else if (req == ALLOW && updCb != null) {
+            if (getPackageManager().canRequestPackageInstalls()) install(); else updDone("perm");
         }
     }
 
@@ -196,6 +209,49 @@ public class MainActivity extends Activity {
             if (ok) micReq.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE }); else micReq.deny();
             micReq = null;
         } else if (req == NOTIF) reply(notifCb, notifState());
+    }
+
+    /* ---------- التحديث من جوه التطبيق ---------- */
+    private void updDone(String r) { String cb = updCb; updCb = null; updBusy = false; reply(cb, r); }
+
+    // بينزّل APK الإصدار ده من صفحة إصدارات المشروع بس
+    private void download(String v) {
+        HttpURLConnection c = null;
+        try {
+            apk = Files.file(this, "update.apk");
+            c = (HttpURLConnection) new URL("https://github.com/yfshr54-collab/Masrofi/releases/download/v" + v + "/masrofi-" + v + ".apk").openConnection();
+            c.setConnectTimeout(20000); c.setReadTimeout(30000);
+            int code = c.getResponseCode();
+            if (code != 200) { updDone(code == 404 ? "wait" : "net"); return; }
+            long total = c.getContentLengthLong(), got = 0; int last = -1, n;
+            byte[] buf = new byte[65536];
+            InputStream in = c.getInputStream(); FileOutputStream o = new FileOutputStream(apk);
+            try {
+                while ((n = in.read(buf)) > 0) {
+                    o.write(buf, 0, n); got += n;
+                    final int p = total > 0 ? (int) (got * 100 / total) : 0;
+                    if (p != last) { last = p; runOnUiThread(new Runnable() { @Override public void run() { web.evaluateJavascript("MZN.prog&&MZN.prog(" + p + ")", null); } }); }
+                }
+            } finally { o.close(); in.close(); }
+            if (total > 0 && got != total) { updDone("net"); return; }
+            // نفس التطبيق وإصدار أحدث. التوقيع نفسه أندرويد بيتأكد منه وقت التثبيت
+            PackageInfo i = getPackageManager().getPackageArchiveInfo(apk.getPath(), 0), me = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (i == null || !getPackageName().equals(i.packageName) || i.versionCode <= me.versionCode) { apk.delete(); updDone("bad"); return; }
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (getPackageManager().canRequestPackageInstalls()) { install(); return; }
+                try { startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), ALLOW); }
+                catch (ActivityNotFoundException e) { updDone("perm"); }
+            } });
+        } catch (IOException e) { updDone("net"); }
+        catch (PackageManager.NameNotFoundException e) { updDone("bad"); }
+        finally { if (c != null) c.disconnect(); }
+    }
+
+    private void install() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(Files.uri(apk), "application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            updDone("ok");
+        } catch (ActivityNotFoundException e) { updDone("bad"); }
     }
 
     private String notifState() {
@@ -254,6 +310,12 @@ public class MainActivity extends Activity {
                     @Override public void onFinish() { in.onFinish(); web.evaluateJavascript("dispatchEvent(new Event('afterprint'))", null); }
                 }, new PrintAttributes.Builder().setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
             } });
+        }
+
+        @JavascriptInterface public void update(final String v, final String cb) {
+            if (updBusy || !v.matches("\\d{1,3}(\\.\\d{1,3}){2}")) { reply(cb, "cancel"); return; }
+            updBusy = true; updCb = cb;
+            new Thread(new Runnable() { @Override public void run() { download(v); } }).start();
         }
 
         @JavascriptInterface public void open(final String url) { runOnUiThread(new Runnable() { @Override public void run() { openUrl(Uri.parse(url)); } }); }
