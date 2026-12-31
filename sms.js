@@ -7,7 +7,7 @@
   const hash = t => { let h = 2166136261; const s = normAr(t).replace(/\s+/g, ' '); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + s.length; };
   const store = () => { if (!S.sms || typeof S.sms !== 'object') S.sms = {}; if (!S.sms.seen) S.sms.seen = {}; if (!S.sms.map) S.sms.map = {}; return S.sms; };
   const r2 = n => Math.round(n * 100) / 100;
-  const n2 = n => (+n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const n2 = n => Math.round(+n || 0).toLocaleString('en-US');
   const bv = n => HIDEAMT ? '•••' : n2(n); // أرصدة الحسابات تفضل مخفية في وضع الخصوصية
 
   window.smsAnalyze = function (text) {

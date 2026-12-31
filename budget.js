@@ -57,7 +57,7 @@
     f.innerHTML = `<h2 style="margin-top:0">🚦 ميزانية كل نوع في الشهر</h2>
       <div class="mut">اكتب أقصى مبلغ عايز تصرفه في كل نوع في الشهر (شامل المصاريف الثابتة). فاضي أو 0 = بدون ميزانية. التطبيق هينبهك لما توصل 80% ولما تعدّي 100%.</div>
       ${Object.keys(av).length ? '<button type="button" class="btn sec sm" id="bSug" style="margin:10px 0 2px">💡 اقترح من متوسط آخر 3 شهور</button>' : ''}` +
-      S.cats.map(k => `<label>${k.icon} ${esc(k.name)}${av[k.id] ? ` <span class="mut" style="font-size:12px">— متوسطك ${fmtA(av[k.id])}</span>` : ''}</label><input name="b_${esc(k.id)}" type="number" inputmode="decimal" step="any" min="0" value="${k.limit || ''}" placeholder="بدون ميزانية"><label class="sw" style="font-size:13px;margin:2px 0 8px"><input type="checkbox" name="r_${esc(k.id)}" ${k.roll ? 'checked' : ''}> 🔄 الفاضل يترحّل للشهر اللي بعده</label>`).join('') +
+      S.cats.map(k => `<label>${k.icon} ${esc(k.name)}${av[k.id] ? ` <span class="mut" style="font-size:12px">— متوسطك ${fmt(av[k.id])}</span>` : ''}</label><input name="b_${esc(k.id)}" type="number" inputmode="decimal" step="any" min="0" value="${k.limit || ''}" placeholder="بدون ميزانية"><label class="sw" style="font-size:13px;margin:2px 0 8px"><input type="checkbox" name="r_${esc(k.id)}" ${k.roll ? 'checked' : ''}> 🔄 الفاضل يترحّل للشهر اللي بعده</label>`).join('') +
       '<div class="row" style="margin-top:14px"><button class="btn" style="flex:1">حفظ</button><button type="button" class="btn sec" id="dcancel">إلغاء</button></div>';
     const sug = $('#bSug');
     if (sug) sug.onclick = () => {

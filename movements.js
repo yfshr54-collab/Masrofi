@@ -76,6 +76,7 @@
       { k: 'date', l: 'رجع يوم', t: 'date', v: todayStr() },
       accPick('pay', 'دخل على أنهي حساب؟', x.pay || accDefault())
     ], o => {
+      if (o.amount > x.amount && o.amount === Math.round(x.amount)) o.amount = x.amount; // الحد الأقصى معروض من غير قروش
       if (!(o.amount > 0) || o.amount > x.amount + 0.001) { toast('اكتب مبلغ من 1 لـ ' + fmt2(x.amount)); return; }
       if (!Array.isArray(x.ref)) x.ref = [];
       x.ref.push({ id: uid(), date: o.date || todayStr(), amount: r2(o.amount), pay: o.pay });

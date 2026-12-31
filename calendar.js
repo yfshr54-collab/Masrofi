@@ -93,7 +93,7 @@
       <div class="item"><span>المتوقع آخر ${mName(CM)}</span><b style="color:var(--${endM && endM.bal < 0 ? 'bad' : 'ok'})">${endM ? accMoney(endM.bal) : '—'}</b></div>
       <div class="item"><span>أقل رصيد متوقع</span><b style="color:var(--${P.min.bal < 0 ? 'bad' : 'inherit'})">${accMoney(P.min.bal)} <small class="mut">(${shortD(P.min.date)})</small></b></div>
       ${P.min.bal < 0 ? `<div class="call red" style="margin-top:8px">⚠️ على الحساب ده فلوسك هتخلص يوم ${dayName(P.min.date)} ${shortD(P.min.date)}. أجّل مصروف أو حوّل من حساب تاني.</div>` : ''}
-      <label class="row" style="gap:10px;margin:10px 0;cursor:pointer"><input type="checkbox" data-act="calAvgTog" ${useAvg() ? 'checked' : ''} style="width:auto"><span>احسب متوسط صرفك اليومي كمان (${fmtA(P.avg || avgDaily())} في اليوم)</span></label>
+      <label class="row" style="gap:10px;margin:10px 0;cursor:pointer"><input type="checkbox" data-act="calAvgTog" ${useAvg() ? 'checked' : ''} style="width:auto"><span>احسب متوسط صرفك اليومي كمان (${fmt(P.avg || avgDaily())} في اليوم)</span></label>
       <h3 style="margin:12px 0 4px">مواعيد ${mName(CM)}</h3>${monthItems.map(itemRow).join('') || '<div class="mut">مفيش مواعيد في الشهر ده.</div>'}
       <div class="mut" style="font-size:12px;margin-top:8px">بيحسب: المصاريف الثابتة، والدخل الثابت، وأقساط الجمعيات وقبضها، وسداد الكروت. الديون والمدخرات مش داخلة لأن مالهاش يوم محدد.</div>
       <div class="row" style="margin-top:12px"><button type="button" class="btn sec" id="dcancel" style="flex:1">قفل</button></div>`;

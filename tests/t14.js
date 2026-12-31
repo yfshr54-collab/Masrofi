@@ -69,7 +69,7 @@ const {launch,prep}=require('./common');
   const cnt=()=>p.evaluate(()=>[S.expenses.length,S.income.length,S.transfers.length]);
   const before=await cnt();
   await p.evaluate(t=>smsIncoming(t),NBE);await p.waitForFunction(()=>document.getElementById('dlg').open&&document.querySelector('#smsOk'));
-  eq('الجملة المطلوبة',(await p.textContent('#smsQ')).includes('تم اكتشاف مصروف بقيمة 250.5')&&(await p.textContent('#smsQ')).includes('هل تريد تسجيل هذه العملية'),true);
+  eq('الجملة المطلوبة',(await p.textContent('#smsQ')).includes('تم اكتشاف مصروف بقيمة 251')&&(await p.textContent('#smsQ')).includes('هل تريد تسجيل هذه العملية'),true);
   eq('ما اتسجلش قبل الموافقة',await cnt(),before);
   await p.selectOption('#dform [name=acc]','كاش');await p.click('#smsOk');await p.waitForTimeout(400);
   eq('اتسجل مصروف من كاش',await p.evaluate(()=>{const e=S.expenses.at(-1);return[e.amount,e.pay,e.date,!!e.sref]}),[250.5,'كاش','2026-12-09',true]);

@@ -1,4 +1,4 @@
-// v2.14: تأكيد حذف الدخل + القروش + فتح التطبيق في نافذتين
+// v2.14: تأكيد حذف الدخل + من غير قروش + فتح التطبيق في نافذتين
 const {launch,prep}=require('./common');const fs=require('fs');
 (async()=>{let bad=0;const eq=(n,g,w)=>{const ok=JSON.stringify(g)===JSON.stringify(w);if(!ok)bad++;console.log((ok?'ok  ':'BAD ')+n+' '+JSON.stringify(g)+(ok?'':' ≠ '+JSON.stringify(w)))};
 const {ctx,p,logs}=await launch({dir:fs.mkdtempSync('/tmp/mz-win-'),noSW:true});const URL='http://127.0.0.1:8080/Masrofi/';
@@ -11,11 +11,11 @@ await p.click('#app [data-act=delIncome]');await p.click('#cno');eq('«إلغا�
 await p.click('#app [data-act=delIncome]');await p.click('#cyes');eq('بعد التأكيد بيتحذف',await p.evaluate(()=>S.income.length),0);
 
 // 2) القروش
-eq('fmt',await p.evaluate(()=>[12.5,1250.75,3000,.1+.2,-.001,99.999,'x'].map(fmt)),['12.5','1,250.75','3,000','0.3','0','100','0']);
-eq('المتوسطات من غير قروش',await p.evaluate(()=>fmtA(33.33)),'33');
+eq('fmt',await p.evaluate(()=>[12.5,1250.75,3000,.1+.2,-.001,99.999,'x'].map(fmt)),['13','1,251','3,000','0','0','100','0']);
+eq('والمتخزن بالقروش زي ما هو',await p.evaluate(()=>[S.expenses[0].amount,calc(M).spent]),[12.5,12.5]);
 eq('القسط من غير قروش، وآخر شهر بالظبط',await p.evaluate(()=>[planFor(1000,0,0,addM(M,2),M).inst,planFor(100.5,0,0,M,M).inst,planFor(1000,0,0,addM(M,2),M).due]),[333,100.5,333]);
-await p.evaluate(()=>{tab='day';render()});eq('المصروف في «اليومي»',await p.evaluate(()=>document.querySelector('[data-fold=log] .item b').textContent),'12.5');
-for(const t of ['home','day','week','month','cmp','fixed','debt','goal','more'])eq('مفيش كسور طويلة: '+t,await p.evaluate(t=>{tab=t;render();return(document.getElementById('app').innerText.match(/\d\.\d{3,}/g)||[]).length},t),0);
+await p.evaluate(()=>{tab='day';render()});eq('المصروف في «اليومي»',await p.evaluate(()=>document.querySelector('[data-fold=log] .item b').textContent),'13');
+for(const t of ['home','day','week','month','cmp','fixed','debt','goal','more'])eq('مفيش قروش: '+t,await p.evaluate(t=>{tab=t;render();return(document.getElementById('app').innerText.match(/\d\.\d+(?= *(ج|$))/g)||[]).length},t),0);
 
 // 3) الدمج نفسه
 eq('إضافة وتعديل وحذف من الناحيتين',await p.evaluate(()=>{const b=[{id:1,a:1,n:'x'},{id:2,a:1},{id:3,a:1}];return merge3(b,[{id:9,a:0},{id:1,a:5,n:'x'},{id:3,a:1}],[{id:1,a:1,n:'y'},{id:2,a:1},{id:4,a:1}])}),[{id:9,a:0},{id:1,a:5,n:'y'},{id:4,a:1}]);

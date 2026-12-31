@@ -152,9 +152,9 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     },
     accRec(d) {
       const n = d.id, calcB = walletBalance(n), f = $('#dform');
-      const R = x => (x < 0 ? '−' : '') + Math.abs(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
+      const R = x => (x < 0 ? '−' : '') + Math.round(Math.abs(x)).toLocaleString('en-US');
       f.innerHTML = `<h2 style="margin-top:0">⚖️ مطابقة رصيد «${esc(n)}»</h2><div class="item"><span>التطبيق حاسب</span><b>${R(calcB)} ${CUR}</b></div>
-        <label for="rcAct">الرصيد الفعلي اللي معاك دلوقتي</label><input id="rcAct" type="text" inputmode="decimal" dir="ltr" placeholder="${calcB}" autocomplete="off">
+        <label for="rcAct">الرصيد الفعلي اللي معاك دلوقتي</label><input id="rcAct" type="text" inputmode="decimal" dir="ltr" placeholder="${Math.round(calcB)}" autocomplete="off">
         <div id="rcDiff" class="mut" style="margin:10px 0;min-height:22px"></div>
         <div class="row wrapx"><button type="button" class="btn" id="rcAdj" hidden>سجّل تسوية</button><button type="button" class="btn sec" id="rcAlt" hidden></button><button type="button" class="btn sec" id="dcancel">إلغاء</button></div>
         <div class="mut" style="margin-top:8px;font-size:12.5px">التسوية بتصحّح الرصيد وبتظهر في حركات الحساب، ومش بتتحسب مصروف ولا دخل.</div>`;
@@ -162,6 +162,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
       let diff = 0; const inp = $('#rcAct');
       inp.oninput = () => {
         const v = num(inp.value); diff = isFinite(v) ? r2(v - calcB) : 0;
+        if (Number.isInteger(v) && Math.abs(diff) <= 0.5) diff = 0; // كتب الرقم زي ما هو معروض، من غير القروش
         $('#rcDiff').innerHTML = !inp.value.trim() || !isFinite(v) ? '' : diff === 0 ? '✅ مطابق، مفيش فرق' : `الفرق: <b style="color:var(--${diff < 0 ? 'bad' : 'ok'})">${diff < 0 ? '−' : '+'}${R(Math.abs(diff))}</b> ${diff < 0 ? '(الفعلي أقل)' : '(الفعلي أكتر)'}`;
         $('#rcAdj').hidden = !diff; $('#rcAlt').hidden = !diff; $('#rcAlt').textContent = diff < 0 ? 'سجّله كمصروف غير مسجّل' : 'سجّله كدخل';
       };
