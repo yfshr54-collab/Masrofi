@@ -9,8 +9,8 @@
  *
  * عند نشر أي تعديل: غيّر VERSION، واكتب وصف التحديث في NOTES (بيظهر للمستخدم قبل ما يوافق).
  */
-const VERSION = 'v2.12.0';
-const NOTES = 'شاشات أبسط: كل التنبيهات في كارت واحد «محتاج انتباهك» والعاجل فوق، و«ابدأ هنا» لأول استخدام، و«المزيد» متقسمة أوضح وفيها بحث.';
+const VERSION = 'v2.13.0';
+const NOTES = 'تاب ملاحظات بالتاريخ، وبداية الشهر من يوم مرتبك، وترحيل الفاضل من الميزانية، والمرتجع وتقسيم الفاتورة، وتعديل الدخل والتحويل، وفهم «تلات تلاف» و«12,50» صح.';
 const CORE_PREFIX = 'masrofi-core-';
 const CORE_CACHE = CORE_PREFIX + VERSION;
 const VOICE_LIB_CACHE = 'masrofi-voice-lib-v1'; // ثابت بين التحديثات: مش هنمسحه
@@ -21,6 +21,8 @@ const CORE_FILES = [
   './',
   './index.html',
   './app.css',
+  './native.js',
+  './period.js',
   './app.js',
   './core.js',
   './manifest.json',
@@ -43,6 +45,8 @@ const CORE_FILES = [
   './gameya.js',
   './calendar.js',
   './xlsx.js',
+  './movements.js',
+  './notes.js',
   './asr-worker.js',
   './fonts/amiri.css',
   './fonts/amiri-400-arabic.woff2',

@@ -16,7 +16,7 @@
   window.bioOn = bioOn;
   let bioAvail = null; // null = لسه بنفحص
   (async () => {
-    try { bioAvail = !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
+    try { bioAvail = MZN ? MZN.bioReady() : !!(window.PublicKeyCredential && window.isSecureContext && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }
     catch (e) { bioAvail = false; }
     if (typeof tab !== 'undefined' && tab === 'more') render();
   })();
@@ -53,6 +53,7 @@
     return true;
   }
   async function bioCheck(cfg) {
+    if (MZN) return MZN.bio();
     const challenge = rnd(32);
     const cred = await navigator.credentials.get({ publicKey: { challenge, allowCredentials: [{ type: 'public-key', id: unb64u(cfg.id), transports: ['internal', 'hybrid'] }], userVerification: 'required', timeout: 60000 } });
     if (!cred) throw new Error('ما وصلش رد');
@@ -121,6 +122,7 @@
     if (!pinCfg()) { toast('فعّل قفل الـ PIN الأول'); return; }
     verifyPin(async () => {
       try {
+        if (MZN) { await MZN.bio(); localStorage.setItem(BIOKEY, JSON.stringify({ native: 1, at: Date.now() })); toast('✅ اتفعّل الفتح بالبصمة'); render(); return; }
         const cred = await navigator.credentials.create({ publicKey: {
           challenge: rnd(32),
           rp: { name: 'مدير ميزانيتي' },
@@ -161,7 +163,9 @@
    * ===================================================================== */
   const UPD = { state: 'idle', current: '', remote: '', notes: '', err: '' };
   window.UPD_STATE = UPD;
-  const swOK = () => 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
+  const SITE = 'https://yfshr54-collab.github.io/Masrofi/', APK = 'https://github.com/yfshr54-collab/Masrofi/releases/latest';
+  const SWURL = () => (MZN ? SITE : '') + 'service-worker.js?check=' + Date.now();
+  const swOK = () => !!MZN || 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
 
   function swAsk(msg, want, ms) {
     return new Promise((res, rej) => {
@@ -174,6 +178,7 @@
     });
   }
   async function currentVersion() {
+    if (MZN) return (UPD.current = CHANGELOG[0].v);
     try { const r = await swAsk({ type: 'version' }, 'sw-version'); UPD.current = r.approved || r.version; } catch (e) {}
     return UPD.current;
   }
@@ -188,7 +193,7 @@
     await currentVersion();
     if (!navigator.onLine) { UPD.state = 'offline'; paintUpd(); return; }
     try {
-      const res = await fetch('service-worker.js?check=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(SWURL(), { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const { v, n } = parseSW(await res.text());
       if (!v) throw new Error('مش قادرين نقرا رقم الإصدار');
@@ -208,7 +213,7 @@
       <div class="item"><span>الإصدار الحالي</span><b dir="ltr">${esc(UPD.current || '—')}</b></div>
       <div class="item"><span>الإصدار الجديد</span><b dir="ltr">${esc(UPD.remote)}</b></div>
       ${UPD.notes ? `<div class="mut" style="margin:10px 0 0"><b>الجديد:</b> ${esc(UPD.notes)}</div>` : ''}
-      <div class="mut" style="margin:10px 0">بياناتك ومحرك الصوت مش هيتأثروا. محتاج نت لحد ما التحديث يخلص.</div>
+      <div class="mut" style="margin:10px 0">بياناتك ومحرك الصوت مش هيتأثروا. ${MZN ? 'هتتفتح صفحة التنزيل: نزّل ملف الـ APK الجديد وثبّته فوق الحالي.' : 'محتاج نت لحد ما التحديث يخلص.'}</div>
       <p style="margin:8px 0 12px"><b>تحب تحدّث دلوقتي؟</b></p>
       <div class="row"><button type="button" class="btn" id="updYes" style="flex:1">🔄 تحديث الآن</button><button type="button" class="btn sec" id="updNo">لاحقاً</button></div>`;
     f.onsubmit = e => e.preventDefault();
@@ -217,6 +222,7 @@
     if (!$('#dlg').open) $('#dlg').showModal();
   }
   async function applyUpdate() {
+    if (MZN) { MZN.open(APK); return; } // أندرويد بيثبّت النسخة الجديدة فوق القديمة والبيانات بتفضل
     UPD.state = 'updating'; UPD.err = ''; paintUpd();
     try {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -250,7 +256,7 @@
     const b = badgeGet();
     if (Date.now() - (b.at || 0) < 60e3) return; // مش أكتر من مرة في الدقيقة
     try {
-      const res = await fetch('service-worker.js?check=' + Date.now(), { cache: 'no-store' });
+      const res = await fetch(SWURL(), { cache: 'no-store' });
       if (!res.ok) return;
       const { v, n } = parseSW(await res.text());
       if (!v) return;

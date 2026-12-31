@@ -69,7 +69,7 @@
       <details style="margin-bottom:10px"><summary class="mut">نص الرسالة</summary><div style="white-space:pre-wrap;font-size:13px;margin-top:6px;direction:auto">${esc(a.raw)}</div></details>
       <div class="row"><button type="button" class="btn" id="smsOk" style="flex:1">✅ موافقة وتسجيل</button><button type="button" class="btn bad" id="smsNo">رفض</button></div>`;
     f.onsubmit = e => e.preventDefault();
-    const g = n => f.elements[n], cur = () => ({ kind: g('kind').value, amount: parseFloat(String(g('amount').value).replace(/,/g, '')), acc: g('acc').value, to: g('to').value });
+    const g = n => f.elements[n], cur = () => ({ kind: g('kind').value, amount: calcVal(g('amount').value), acc: g('acc').value, to: g('to').value });
     const paint = () => {
       const c = cur();
       $('#rto').hidden = c.kind !== 'transfer'; $('#rcat').hidden = c.kind !== 'expense';
@@ -87,7 +87,7 @@
       const date = g('date').value || todayStr(), note = g('note').value.trim(), st = store(), id = uid(), extra = { sref: a.hash };
       if (a.time) extra.t = a.time;
       if (c.kind === 'expense') S.expenses.push(Object.assign({ id, amount: c.amount, cat: g('cat').value, date, note, pay: c.acc }, extra));
-      else if (c.kind === 'income') S.income.push(Object.assign({ id, month: date.slice(0, 7), date, label: note || 'إيداع', amount: c.amount, wallet: c.acc }, extra));
+      else if (c.kind === 'income') S.income.push(Object.assign({ id, month: mOf(date), date, label: note || 'إيداع', amount: c.amount, wallet: c.acc }, extra));
       else { if (!Array.isArray(S.transfers)) S.transfers = []; S.transfers.push(Object.assign({ id, date, from: c.acc, to: c.to, amount: c.amount }, extra)); }
       if (a.bank) st.map[a.bank] = c.acc;
       st.seen[a.hash] = Date.now();

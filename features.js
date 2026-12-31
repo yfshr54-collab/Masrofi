@@ -278,11 +278,11 @@
   const origCommit = window.adCommit;
   window.adCommit = function (drafts, date) {
     const inc = drafts.filter(d => d.kind === 'income'), exp = drafts.filter(d => d.kind !== 'income');
-    inc.forEach(d => { const x = { id: uid(), month: date.slice(0, 7), date, label: (d.note || '').trim() || 'دخل', amount: d.amount, wallet: d.pay || ACC_BANK }; S.income.push(x); });
+    inc.forEach(d => { const x = { id: uid(), month: mOf(date), date, label: (d.note || '').trim() || 'دخل', amount: d.amount, wallet: d.pay || ACC_BANK }; S.income.push(x); });
     const incMsg = inc.length ? '💰 اتسجل دخل ' + fmt2(sum(inc, 'amount')) : '';
     if (exp.length) { origCommit(exp, date); if (incMsg) setTimeout(() => toast(incMsg), 50); return; }
     if (!inc.length) return;
-    save(); closeAdd(); setDay(date); toast(incMsg + ' (' + mName(date.slice(0, 7)) + ')');
+    save(); closeAdd(); setDay(date); toast(incMsg + ' (' + mName(mOf(date)) + ')');
   };
 
   /* =====================================================================
@@ -481,7 +481,7 @@
    * ===================================================================== */
   // الأكثر استخدامًا فوق. الكلمات بتساعد البحث يلاقي القسم حتى لو اسمه مختلف
   const GROUPS = [
-    ['💰 الفلوس', ['m_المحافظوالأرصدة', 'types', 'limits', 'm_المواسموالمناسبات']],
+    ['💰 الفلوس', ['m_المحافظوالأرصدة', 'types', 'limits', 'm_بدايةالشهر', 'm_المواسموالمناسبات']],
     ['🛡️ بياناتك وأمانها', ['m_النسخالاحتياطي', 'm_نسختلقائيةعلىالجهاز', 'm_الحماية', 'm_عرضالمبالغ']],
     ['🔔 التنبيهات', ['m_الإشعارات']],
     ['📲 التطبيق', ['m_التحديث', 'm_سجلالإصدارات', 'm_التطبيقوالأوفلاين', 'm_التسجيلالصوتيمنغيرنت']],
@@ -490,6 +490,7 @@
   const KW = {
     'm_المحافظوالأرصدة': 'حساب حسابات محفظه رصيد ارصده كارت فيزا بنك تحويل انستاباي فودافون كاش ائتمان ارشيف',
     types: 'انواع فئات تصنيف ايقونه', limits: 'حد حدود ميزانيه ميزانيات',
+    'm_بدايةالشهر': 'مرتب راتب يوم الشهر فتره',
     'm_المواسموالمناسبات': 'رمضان عيد مدارس موسم',
     'm_النسخالاحتياطي': 'نسخه احتياطيه باك اب تصدير استيراد json csv excel اكسل xlsx طباعه drive جوجل دمج',
     'm_نسختلقائيةعلىالجهاز': 'نسخه تلقائيه استرجاع', 'm_الحماية': 'قفل pin بن بصمه كلمه سر باسورد تشفير امان',

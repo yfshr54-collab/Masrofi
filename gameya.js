@@ -13,7 +13,7 @@
   const turnM = g => addM(g.start, g.turn - 1);
   const total = g => g.amount * g.n;
   window.gamInfo = g => {
-    const ms = months(g), paid = ms.filter(m => paidM(g, m)), cur = todayStr().slice(0, 7);
+    const ms = months(g), paid = ms.filter(m => paidM(g, m)), cur = calMonth();
     const late = ms.filter(m => m < cur && !paidM(g, m)), next = ms.find(m => !paidM(g, m)) || null;
     const paidSum = (g.inst || []).reduce((a, p) => a + p.amount, 0);
     return { ms, paid: paid.length, late, next, paidSum, turn: turnM(g), end: ms[ms.length - 1], total: total(g), done: !next && !!g.got };
@@ -25,8 +25,8 @@
     const c = origCalc.apply(this, arguments);
     let paid = 0, due = 0;
     list().forEach(g => {
-      (g.inst || []).forEach(p => { if ((p.date || '').slice(0, 7) === m) paid += p.amount; });
-      if (months(g).includes(m) && !paidM(g, m)) due += g.amount;
+      (g.inst || []).forEach(p => { if (mOf(p.date) === m) paid += p.amount; });
+      months(g).forEach(x => { if (mOf(dayIn(x, g.day)) === m && !paidM(g, x)) due += g.amount; }); // القسط بالشهر العادي، وبيتحسب على الفترة اللي ميعاده فيها
     });
     if (paid || due) {
       c.gamPaid = paid; c.gamDue = due;
@@ -42,7 +42,7 @@
       { k: 'amount', l: 'القسط الشهري', t: 'number', v: g ? g.amount : '' },
       { k: 'n', l: 'عدد الشهور (عدد الأعضاء)', t: 'number', v: g ? g.n : 10 },
       { k: 'turn', l: 'دورك تقبض في الشهر رقم كام؟', t: 'number', v: g ? g.turn : 1 },
-      { k: 'start', l: 'أول شهر', t: 'select', opts: monthOpts(addM(CURM, -24), 48), v: g ? g.start : CURM },
+      { k: 'start', l: 'أول شهر', t: 'select', opts: monthOpts(addM(calMonth(), -24), 48), v: g ? g.start : calMonth() },
       { k: 'day', l: 'يوم دفع القسط (1-28)', t: 'number', v: g ? g.day : 1 },
       Object.assign(accField('بتدفع القسط من أنهي حساب؟'), { v: g && accNames().includes(g.pay) ? g.pay : accDefault() })
     ], o => {
@@ -85,7 +85,7 @@
   A.gamGotUndo = d => askC('إلغاء تسجيل القبض؟ المبلغ هيتشال من رصيد الحساب.', () => { const g = list().find(x => x.id === d.id); if (g) g.got = null; save(); render(); }, 'إلغاء القبض');
 
   function gamCard(g) {
-    const i = gamInfo(g), cur = CURM, thisDue = i.ms.includes(cur) && !paidM(g, cur);
+    const i = gamInfo(g), cur = calMonth(), thisDue = i.ms.includes(cur) && !paidM(g, cur);
     let status = '';
     if (i.late.length) status += `<div class="call red" style="margin:8px 0">⏰ متأخر ${i.late.length} قسط (${i.late.map(mName).join('، ')})</div>`;
     if (thisDue) status += `<div class="mut" style="margin:6px 0">قسط ${mName(cur)} يوم ${g.day}: <b>${fmt(g.amount)}</b></div>`;
@@ -115,12 +115,12 @@
   // تنبيه في الرئيسية: قسط قرب أو متأخر، أو دورك تقبض
   attnAdd('gam', () => {
     if (M !== CURM) return null;
-    const today = todayStr(), lines = []; let lvl = 0;
+    const today = todayStr(), cur = calMonth(), lines = []; let lvl = 0;
     list().forEach(g => {
       const i = gamInfo(g);
       if (i.late.length) lvl = 2, lines.push(`<div class="item"><span>🤝 ${esc(g.name)} — متأخر ${i.late.length} قسط</span><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></div>`);
-      else if (i.ms.includes(CURM) && !paidM(g, CURM)) { const dd = Math.round((toD(dayIn(CURM, g.day)) - toD(today)) / 864e5); if (dd <= 3) lvl = Math.max(lvl, dd < 0 ? 2 : 1), lines.push(`<div class="item"><span>🤝 قسط ${esc(g.name)} — ${dd < 0 ? 'اتأخر ' + (-dd) + ' يوم' : dd === 0 ? 'النهاردة' : 'بعد ' + dd + ' يوم'}</span><span class="row"><b>${fmt(g.amount)}</b><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></span></div>`); }
-      if (!g.got && CURM >= i.turn) lines.push(`<div class="item"><span>🎉 دورك تقبض ${esc(g.name)}</span><button class="btn sm" data-act="gamGot" data-id="${g.id}">قبضت</button></div>`);
+      else if (i.ms.includes(cur) && !paidM(g, cur)) { const dd = Math.round((toD(dayIn(cur, g.day)) - toD(today)) / 864e5); if (dd <= 3) lvl = Math.max(lvl, dd < 0 ? 2 : 1), lines.push(`<div class="item"><span>🤝 قسط ${esc(g.name)} — ${dd < 0 ? 'اتأخر ' + (-dd) + ' يوم' : dd === 0 ? 'النهاردة' : 'بعد ' + dd + ' يوم'}</span><span class="row"><b>${fmt(g.amount)}</b><button class="btn sm" data-act="gamPay" data-id="${g.id}">دفعت</button></span></div>`); }
+      if (!g.got && cur >= i.turn) lines.push(`<div class="item"><span>🎉 دورك تقبض ${esc(g.name)}</span><button class="btn sm" data-act="gamGot" data-id="${g.id}">قبضت</button></div>`);
     });
     return lines.length ? { lvl, html: lines.join('') } : null;
   }, 30);

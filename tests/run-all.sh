@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# تشغيل اختبارات «مدير ميزانيتي» في Chromium بمحاكاة Pixel 7 (يحتاج node + playwright)
-# الاستخدام: bash tests/run-all.sh   (من مجلد المشروع)
-set -e
+# كل اختبارات «مدير ميزانيتي» (من غير اللي محتاجة تنزيل نموذج الصوت: دي في run-voice.sh)
+# الاستخدام: bash tests/run-all.sh        أو اختبار بعينه: bash tests/run-all.sh t19 t15
+# JOBS=عدد الاختبارات اللي تشتغل مع بعض (الافتراضي 4)
+set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(dirname "$HERE")"; OUT="${OUT:-/tmp/masrofi-test}"
-rm -rf "$OUT" && mkdir -p "$OUT/www" && ln -s "$ROOT" "$OUT/www/Masrofi"
-start(){ (cd "$OUT/www" && python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1; }
-stop(){ pkill -f "http.server 8080" || true; sleep 0.5; }
-cd "$HERE"; start
-echo "== 1) شروط التثبيت + زر التثبيت";            node t1.js "$OUT"
-echo "== 2) بدون نموذج + بدون نت";                 node t7.js "$OUT/p-nomodel" "$OUT/nomodel.png"
-echo "== 3) تحليل نصوص Whisper";                    node t3.js "$OUT/p-nosw"
-echo "== 4) أول فتح أونلاين + تنزيل النموذج";        node t2a.js "$OUT/p/u" base
-stop; echo "(السيرفر اتقفل: من هنا مفيش أي اتصال)"
-node t2b.js "$OUT/p/u" "$HERE/audio/t1.wav" "$OUT/t1" typed 8
-for i in 2 3 4 5; do node t2b.js "$OUT/p/u" "$HERE/audio/t$i.wav" "$OUT/t$i" x 8; done
-echo "== 5) إعادة تشغيل أوفلاين";                   node t2c.js "$OUT/p/u" "$OUT/final"
-echo "== 6) سرعة المحرك";                           node t5.js "$OUT/p/u" base
-echo "تم. اللقطات في $OUT"
+TESTS=("$@"); [ ${#TESTS[@]} -eq 0 ] && TESTS=(t1 t3 t8 t9 t10 t11 t12 t13 t14 t15 t16 t17 t18 t19 t20 t21)
+mkdir -p "$OUT/www" "$OUT/log"; ln -sfn "$ROOT" "$OUT/www/Masrofi"; rm -f "$OUT"/log/*.log "$OUT"/log/*.fail
+for f in "$ROOT"/*.js; do node --check "$f" || exit 1; done
+SRV=""
+if ! curl -sf -o /dev/null http://127.0.0.1:8080/Masrofi/; then
+  python3 -m http.server 8080 --bind 127.0.0.1 --directory "$OUT/www" >/dev/null 2>&1 & SRV=$!
+  trap '[ -n "$SRV" ] && kill $SRV 2>/dev/null' EXIT; sleep 1
+fi
+cd "$HERE"
+run(){ mkdir -p "$OUT/$1"; timeout 150 node "$1.js" "$OUT/$1" >"$OUT/log/$1.log" 2>&1 && echo "✅ $1" || { touch "$OUT/log/$1.fail"; echo "❌ $1"; grep -E '^BAD|Error|CRASH' "$OUT/log/$1.log" | head -10; }; }
+export -f run; export OUT
+printf '%s\n' "${TESTS[@]}" | xargs -P "${JOBS:-4}" -I{} bash -c 'run {}'
+if ls "$OUT"/log/*.fail >/dev/null 2>&1; then echo "فيه اختبارات فشلت. التفاصيل في $OUT/log"; exit 1; fi
+echo "كل الاختبارات نجحت (${#TESTS[@]})"

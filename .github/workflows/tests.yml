@@ -1,0 +1,21 @@
+name: الاختبارات
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --prefix tests playwright@1.63.0
+      - run: npx --prefix tests playwright install --with-deps chromium
+      - run: bash tests/run-all.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: test-logs, path: /tmp/masrofi-test/log }

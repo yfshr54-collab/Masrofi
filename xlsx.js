@@ -122,14 +122,14 @@
   const TYPEN = { cash: 'كاش', bank: 'حساب بنكي', debit: 'كارت خصم', credit: 'كارت ائتمان', prepaid: 'مسبق الدفع', ewallet: 'محفظة إلكترونية', other: 'أخرى' };
   const r2 = n => Math.round(n * 100) / 100;
   function range(kind) {
-    if (kind === 'y') { const y = M.slice(0, 4); return { from: y + '-01-01', to: y + '-12-31', label: 'سنة ' + y, file: y }; }
-    if (kind === 'all') { const ds = S.expenses.map(e => e.date).concat(S.income.map(x => x.date || x.month + '-01')).filter(Boolean).sort(); return { from: ds[0] || todayStr(), to: '9999-12-31', label: 'كل الفترة', file: 'all' }; }
-    const dim = new Date(+M.slice(0, 4), +M.slice(5), 0).getDate(); return { from: M + '-01', to: M + '-' + pad(dim), label: mName(M), file: M };
+    if (kind === 'y') { const y = M.slice(0, 4); return { from: mFirst(y + '-01'), to: mLast(y + '-12'), ms: [y + '-01', y + '-12'], label: 'سنة ' + y, file: y }; }
+    if (kind === 'all') { const ds = S.expenses.map(e => e.date).concat(S.income.map(x => x.date || mFirst(x.month))).filter(Boolean).sort(); return { from: ds[0] || todayStr(), to: '9999-12-31', label: 'كل الفترة', file: 'all' }; }
+    return { from: mFirst(M), to: mLast(M), ms: [M, M], label: mName(M), file: M };
   }
   window.masrofiSheets = function (kind) {
-    const R = range(kind), inR = d => d && d >= R.from && d <= R.to, mIn = m => m && m >= R.from.slice(0, 7) && m <= R.to.slice(0, 7);
+    const R = range(kind), inR = d => d && d >= R.from && d <= R.to, mIn = m => !R.ms || (m && m >= R.ms[0] && m <= R.ms[1]);
     const ex = S.expenses.filter(e => inR(e.date)).sort((a, b) => a.date.localeCompare(b.date));
-    const inc = S.income.filter(x => mIn(x.month)).sort((a, b) => (a.date || a.month).localeCompare(b.date || b.month));
+    const inc = S.income.filter(x => mIn(incM(x))).sort((a, b) => (a.date || a.month).localeCompare(b.date || b.month));
     const debtP = []; S.debts.forEach(d => (d.pays || []).forEach(p => { if (inR(p.date)) debtP.push({ d, p }); }));
     const goalP = []; S.goals.forEach(g => (g.contribs || []).forEach(p => { if (inR(p.date)) goalP.push({ g, p }); }));
     const gamP = []; (S.gam || []).forEach(g => (g.inst || []).forEach(p => { if (inR(p.date)) gamP.push({ g, p }); }));
@@ -142,10 +142,10 @@
     const summary = [['الدخل', income], ['المصروفات', spent], ['منها مصاريف ثابتة', fixed], ['سداد ديون', dp], ['تحويش المدخرات', gp], ['أقساط الجمعيات', mp], ['الفاضل (الدخل − الكل)', r2(income - spent - dp - gp - mp)]];
     const blocks = [{ title: 'الإجمالي', header: ['البند', 'المبلغ'], types: ['s', 'n'], rows: summary },
       { title: 'المصروفات حسب النوع', header: kind === 'm' ? ['النوع', 'المبلغ', 'النسبة', 'الميزانية', 'من الميزانية'] : ['النوع', 'المبلغ', 'النسبة'], types: ['s', 'n', 'p', 'n', 'p'], total: [1],
-        rows: cats.map(c => kind === 'm' ? [c.k.icon + ' ' + c.k.name, r2(c.v), spent ? c.v / spent : 0, c.k.limit || '', c.k.limit ? c.v / c.k.limit : ''] : [c.k.icon + ' ' + c.k.name, r2(c.v), spent ? c.v / spent : 0]) }];
+        rows: cats.map(c => kind === 'm' ? [c.k.icon + ' ' + c.k.name, r2(c.v), spent ? c.v / spent : 0, c.k.limit ? limOf(c.k) : '', c.k.limit ? c.v / limOf(c.k) : ''] : [c.k.icon + ' ' + c.k.name, r2(c.v), spent ? c.v / spent : 0]) }];
     if (kind !== 'm') {
-      const ms = [...new Set(ex.map(e => e.date.slice(0, 7)).concat(inc.map(x => x.month)))].sort();
-      blocks.push({ title: 'شهر بشهر', header: ['الشهر', 'الدخل', 'المصروفات', 'الفرق'], types: ['s', 'n', 'n', 'n'], total: [1, 2, 3], rows: ms.map(m => { const i = sumA(inc.filter(x => x.month === m)), e = sumA(ex.filter(x => x.date.slice(0, 7) === m)); return [mName(m), i, e, r2(i - e)]; }) });
+      const ms = [...new Set(ex.map(e => mOf(e.date)).concat(inc.map(incM)))].sort();
+      blocks.push({ title: 'شهر بشهر', header: ['الشهر', 'الدخل', 'المصروفات', 'الفرق'], types: ['s', 'n', 'n', 'n'], total: [1, 2, 3], rows: ms.map(m => { const i = sumA(inc.filter(x => incM(x) === m)), e = sumA(ex.filter(x => mOf(x.date) === m)); return [mName(m), i, e, r2(i - e)]; }) });
     }
     sheets.push({ name: 'الملخص', title: 'مصروفي — ' + R.label, sub: (S.profile && S.profile.name ? S.profile.name + ' • ' : '') + 'اتعمل يوم ' + todayStr() + ' • المبالغ بالجنيه', widths: [30, 16, 12, 14, 14], blocks });
     // 2) المصروفات
@@ -153,7 +153,7 @@
       rows: ex.map(e => { const k = catOf(e.cat); return [e.date, dayName(e.date), k.icon + ' ' + k.name, e.amount, e.pay || '', e.note || '', e.fid ? (e.auto ? '🔁' : '✓') : '']; }) }] });
     // 3) الدخل
     sheets.push({ name: 'الدخل', title: 'الدخل — ' + R.label, widths: [13, 16, 24, 13, 16], blocks: [{ header: ['التاريخ', 'الشهر', 'البيان', 'المبلغ', 'الحساب'], types: ['d', 's', 's', 'n', 's'], total: [3],
-      rows: inc.map(x => [x.date || x.month + '-01', mName(x.month), x.label || 'دخل', x.amount, x.wallet || '']) }] });
+      rows: inc.map(x => [x.date || mFirst(x.month), mName(incM(x)), x.label || 'دخل', x.amount, x.wallet || '']) }] });
     // 4) الحسابات + التحويلات
     const accs = accAll().map(n => { const t = window.accType ? accType(n) : 'other', c = t === 'credit' && window.ccInfo ? ccInfo(n) : null; return [n, TYPEN[t] || '', walletBalance(n), c && c.lim ? c.lim : '', c && c.lim ? c.avail : '', ((S.accMeta || {})[n] || {}).arch ? 'مؤرشف' : '']; });
     const tr = (S.transfers || []).filter(t => inR(t.date)).sort((a, b) => a.date.localeCompare(b.date));

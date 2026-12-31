@@ -11,8 +11,8 @@
   const cfg = () => Object.assign({}, DEF, UI.notif || {});
   const setCfg = o => { UI.notif = Object.assign(cfg(), o); saveUI(); };
   const canSW = () => 'serviceWorker' in navigator && window.isSecureContext;
-  const supported = () => 'Notification' in window && canSW();
-  const perm = () => ('Notification' in window ? Notification.permission : 'unsupported');
+  const supported = () => !!MZN || 'Notification' in window && canSW();
+  const perm = () => MZN ? MZN.notifState() : ('Notification' in window ? Notification.permission : 'unsupported');
   const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const tsOf = (ds, hm) => { const p = ds.split('-').map(Number), t = String(hm || '00:00').split(':').map(Number); return new Date(p[0], p[1] - 1, p[2], t[0] || 0, t[1] || 0).getTime(); };
   const endOf = ds => tsOf(ds, '23:59') + 59000;
@@ -22,9 +22,9 @@
   window.notifQueue = function () {
     const c = cfg(); if (!c.on || LOCKED || LOADING) return [];
     const q = [], now = Date.now(), today = todayStr(), priv = !!CK;
-    const paidIn = (f, m) => S.expenses.some(e => e.fid === f.id && e.date.slice(0, 7) === m);
+    const paidIn = (f, m) => S.expenses.some(e => e.fid === f.id && mOf(e.date) === m);
     for (let i = 0; i < 15; i++) {
-      const ds = addDay(today, i), m = ds.slice(0, 7);
+      const ds = addDay(today, i), m = mOf(ds);
       if (c.fixed) (S.fixed || []).forEach(f => {
         if (f.start > m || (f.end && f.end < m) || fixedDueOf(f, m) !== ds || paidIn(f, m)) return;
         const name = priv ? 'مصروف ثابت' : f.name, auto = f.auto && (f.autoFrom || '') <= m;
@@ -57,6 +57,8 @@
   let timer = 0, deb = 0;
   async function sync() {
     const q = notifQueue();
+    // أندرويد بيظبط المنبّه بنفسه. والبيانات مقفولة = القايمة القديمة تفضل زي ما هي
+    if (MZN) { if (!LOCKED && !LOADING) MZN.queue(q); return q; }
     if (window.caches) { try { const c = await caches.open(META); await c.put(QKEY, new Response(JSON.stringify({ q, ts: Date.now() }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) {} }
     clearTimeout(timer);
     if (!q.length) return q;
@@ -81,7 +83,7 @@
   A.notifOn = async () => {
     if (!supported()) { toast('المتصفح ده مش بيدعم الإشعارات'); return; }
     let p = perm();
-    if (p === 'default') { try { p = await Notification.requestPermission(); } catch (e) {} }
+    if (p === 'default') { try { p = MZN ? await MZN.notifAsk() : await Notification.requestPermission(); } catch (e) {} }
     if (p !== 'granted') { toast('🚫 الإذن مرفوض. فعّل الإشعارات لمصروفي من إعدادات الموبايل أو المتصفح'); render(); return; }
     setCfg({ on: true }); await regPeriodic(); await sync(); toast('🔔 الإشعارات اتفعّلت'); render();
   };
@@ -91,6 +93,7 @@
     toast('🔕 الإشعارات اتقفلت'); render();
   };
   A.notifTest = async () => {
+    if (MZN) { if (perm() === 'granted') { MZN.notifTest(); toast('اتبعت إشعار تجربة'); } else toast('لازم تفعّل الإشعارات الأول'); return; }
     const r = await swReg();
     if (!r || perm() !== 'granted') { toast('لازم تفعّل الإشعارات الأول'); return; }
     try { await r.showNotification('🔔 تجربة من مصروفي', { body: 'الإشعارات شغالة ✅', tag: 'test', lang: 'ar', dir: 'rtl', icon: './icons/icon-192.png', badge: './icons/icon-192.png' }); toast('اتبعت إشعار تجربة'); }
@@ -101,7 +104,7 @@
     const c = cfg(), p = perm(), on = c.on && p === 'granted';
     const st = !supported() ? '⚠️ المتصفح ده مش بيدعم الإشعارات.'
       : p === 'denied' ? '🚫 الإشعارات مرفوضة لمصروفي. فعّلها من إعدادات الموبايل (التطبيقات ← مصروفي/كروم ← الإشعارات) وبعدين ارجع هنا.'
-      : on ? '✅ مفعّلة' + (bg === 'ok' ? '، وبتشتغل كمان والتطبيق مقفول.' : bg === 'no' || bg === 'off' ? '. ⚠️ المتصفح هنا مش بيسمح بالتذكير والتطبيق مقفول خالص، فهتوصلك وهو مفتوح أو في الخلفية.' : '.')
+      : on ? '✅ مفعّلة' + (MZN || bg === 'ok' ? '، وبتشتغل كمان والتطبيق مقفول.' : bg === 'no' || bg === 'off' ? '. ⚠️ المتصفح هنا مش بيسمح بالتذكير والتطبيق مقفول خالص، فهتوصلك وهو مفتوح أو في الخلفية.' : '.')
       : '🔕 مقفولة';
     const chk = (k, l) => `<label class="row" style="gap:10px;cursor:pointer;margin:6px 0"><input type="checkbox" data-nf="${k}" ${c[k] ? 'checked' : ''} ${on ? '' : 'disabled'} style="width:auto"><span>${l}</span></label>`;
     return `<div class="card"><h3>🔔 الإشعارات</h3>
@@ -111,7 +114,7 @@
       ${chk('evening', '📝 تذكير آخر اليوم لو ما سجلتش مصاريف')}
       <label class="row" style="gap:10px;margin:6px 0"><span>ميعاد تذكير آخر اليوم</span><input type="time" id="nfEve" value="${esc(c.eveAt)}" ${on ? '' : 'disabled'} style="width:auto"></label>
       <div class="row wrapx" style="margin-top:8px">${on ? '<button class="btn sec sm" data-act="notifTest">جرّب إشعار</button><button class="btn bad sm" data-act="notifOff">قفل الإشعارات</button>' : supported() && p !== 'denied' ? '<button class="btn sm" data-act="notifOn">🔔 تفعيل الإشعارات</button>' : ''}</div>
-      <div class="mut" style="margin-top:8px;font-size:12.5px">الإشعار مفيهوش أي مبالغ${CK ? ' ولا أسماء (بياناتك مشفّرة)' : ''}. عشان توصلك والتطبيق مقفول لازم يكون متثبّت على الشاشة الرئيسية، وأندرويد هو اللي بيحدد إمتى يصحّيه في الخلفية، فممكن الإشعار يتأخر شوية عن ميعاده بالظبط.</div></div>`;
+      <div class="mut" style="margin-top:8px;font-size:12.5px">الإشعار مفيهوش أي مبالغ${CK ? ' ولا أسماء (بياناتك مشفّرة)' : ''}. ${MZN ? 'بيوصلك في ميعاده والتطبيق مقفول. افتح مصروفي مرة كل أسبوعين على الأقل عشان المواعيد الجاية تتحدّث.' : 'عشان توصلك والتطبيق مقفول لازم يكون متثبّت على الشاشة الرئيسية، وأندرويد هو اللي بيحدد إمتى يصحّيه في الخلفية، فممكن الإشعار يتأخر شوية عن ميعاده بالظبط.'}</div></div>`;
   }
   const oldCards = window.viewMoreCards;
   window.viewMoreCards = function () { return oldCards.apply(this, arguments) + card(); };

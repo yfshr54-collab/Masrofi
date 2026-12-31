@@ -1,0 +1,30 @@
+name: تطبيق أندرويد
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+      KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: بناء الـ APK
+        run: |
+          if [ -n "$KEY_B64" ]; then echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/k.jks"; export KEYSTORE="$RUNNER_TEMP/k.jks"; fi
+          OUT="$RUNNER_TEMP/apk" bash android/build.sh
+          rm -f "$RUNNER_TEMP/k.jks"
+      - uses: actions/upload-artifact@v4
+        with: { name: masrofi-apk, path: '${{ runner.temp }}/apk/*.apk' }
+      # النشر بس لو متوقّع بالمفتاح الأصلي، وعلى main، والإصدار لسه ما اتنشرش
+      - name: نشر في Releases
+        if: env.KEY_B64 != '' && github.ref == 'refs/heads/main'
+        run: |
+          V="v$(ls "$RUNNER_TEMP"/apk/*.apk | sed 's/.*masrofi-\(.*\)\.apk/\1/')"
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" "$RUNNER_TEMP"/apk/*.apk --title "مصروفي $V" --notes "نزّل ملف الـ APK وثبّته فوق النسخة الحالية."

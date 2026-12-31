@@ -54,7 +54,7 @@
   };
   window.archTotal = () => r2(accAll().filter(n => meta(n).arch).reduce((a, n) => a + walletBalance(n), 0));
 
-  const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[,،\s]/g, '').replace('−', '-')); return isFinite(n) ? n : NaN; };
+  const num = v => calcVal(v);
   const typeSel = v => `<select name="type" id="atype">${TYPES.map(t => `<option value="${t[0]}" ${t[0] === v ? 'selected' : ''}>${t[1]} ${t[2]}</option>`).join('')}</select>`;
   const dayOpts = v => '<option value="">—</option>' + Array.from({ length: 28 }, (_, i) => `<option ${+v === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('');
   const ccBlock = m => `<div id="accc" style="border:1px dashed var(--bd);border-radius:12px;padding:4px 10px 10px;margin-top:10px">

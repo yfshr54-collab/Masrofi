@@ -11,7 +11,7 @@ if(process.argv[5]==='typed'){
   const last=await p.evaluate(()=>S.expenses[S.expenses.length-1]);console.log('typed saved:',JSON.stringify(last),'| count',n0,'->',await p.evaluate(()=>S.expenses.length));
 }
 // تسجيل صوتي
-await p.evaluate(()=>openAdd());await p.waitForSelector('.mic[data-act="adMic"]');
+await p.evaluate(()=>openAdd({tab:'voice'}));await p.waitForSelector('.mic[data-act="adMic"]');
 console.log('voice tab shows offline badge:',(await p.textContent('#addscr')).includes('بيشتغل من غير نت'));
 await p.click('.mic[data-act="adMic"]');
 await p.waitForFunction(()=>REC&&REC.started,null,{timeout:10000});

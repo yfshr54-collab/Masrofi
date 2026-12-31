@@ -7,7 +7,7 @@
   function layers() {
     const out = [], dlg = document.getElementById('dlg');
     if (!welcome() && !LOCKED && !pinOpen) {
-      const goHome = () => { tab = 'home'; editId = null; selCat = null; openItem = null; render(); scrollTo(0, 0); };
+      const goHome = () => { tab = 'home'; openItem = null; render(); scrollTo(0, 0); };
       if (tab === 'more') {
         if (back.tab !== 'home' && back.tab !== 'more') out.push(() => { back = { tab: 'home', y: 0 }; goHome(); });
         out.push(() => toggleMore());

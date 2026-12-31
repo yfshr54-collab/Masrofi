@@ -13,15 +13,17 @@
   window.upcomingItems = function (to) {
     const today = todayStr(), cur = today.slice(0, 7), out = [];
     const put = (date, amt, label, icon, o) => { const late = date < today; out.push(Object.assign({ date: late ? today : date, amt, label, icon, late }, o || {})); };
-    for (let m = cur; m <= to.slice(0, 7); m = addM(m, 1)) {
-      // المصاريف الثابتة
+    // المصاريف الثابتة (بفترات التطبيق، والباقي بالشهر العادي)
+    for (let m = CURM; m <= mOf(to); m = addM(m, 1)) {
       (S.fixed || []).forEach(f => {
         if (f.start > m || (f.end && f.end < m)) return;
-        if (S.expenses.some(e => e.fid === f.id && e.date.slice(0, 7) === m)) return;
+        if (S.expenses.some(e => e.fid === f.id && mOf(e.date) === m)) return;
         if (f.auto && (f.autoFrom || '') <= m && (f.autoDone || []).includes(m)) return;
-        const d = fixedDueOf(f, m); if (d > to || (d < today && m !== cur)) return;
+        const d = fixedDueOf(f, m); if (d > to || (d < today && m !== CURM)) return;
         put(d, -f.amount, f.name, '📌');
       });
+    }
+    for (let m = cur; m <= to.slice(0, 7); m = addM(m, 1)) {
       // الجمعيات
       (S.gam || []).forEach(g => {
         const i = gamInfo(g), d = dayIn(m, g.day);
@@ -63,7 +65,7 @@
 
   let CM = null, SEL = null;
   const useAvg = () => UI.calAvg !== false;
-  A.calMoney = () => { CM = CM && CM >= CURM ? CM : todayStr().slice(0, 7); SEL = null; paint(); if (!$('#dlg').open) $('#dlg').showModal(); };
+  A.calMoney = () => { CM = CM && CM >= calMonth() ? CM : todayStr().slice(0, 7); SEL = null; paint(); if (!$('#dlg').open) $('#dlg').showModal(); };
   A.calNav = d => { const n = addM(CM, +d.id), cur = todayStr().slice(0, 7); if (n < cur || mdiff(cur, n) > 2) return; CM = n; SEL = null; paint(); };
   A.calSel = d => { SEL = SEL === d.id ? null : d.id; paint(); };
   A.calAvgTog = () => { UI.calAvg = !useAvg(); saveUI(); paint(); };

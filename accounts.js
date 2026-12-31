@@ -15,8 +15,12 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
   function moves(s) {
     const out = [];
     const add = (acc, amt, date, label, ref) => { if (acc) out.push({ acc, amt: +amt || 0, date: date || '', label, ref }); };
-    (s.expenses || []).forEach(e => add(e.pay, -e.amount, e.date, e.note || (typeof catOf === 'function' && catOf(e.cat).name) || 'مصروف'));
-    (s.income || []).forEach(x => add(x.wallet, +x.amount, x.date || (x.month ? x.month + '-01' : ''), '💰 ' + (x.label || 'دخل'), { inc: x.id }));
+    (s.expenses || []).forEach(e => { // المبلغ كله خرج يوم الشرا، والمرتجع دخل يوم ما رجع
+      const label = e.note || catOf(e.cat).name || 'مصروف';
+      add(e.pay, -grossOf(e), e.date, label);
+      (e.ref || []).forEach(r => add(r.pay, +r.amount, r.date, '↩️ مرتجع ' + label));
+    });
+    (s.income || []).forEach(x => add(x.wallet, +x.amount, x.date || (x.month ? mFirst(x.month) : ''), '💰 ' + (x.label || 'دخل'), { inc: x.id }));
     (s.debts || []).forEach(d => (d.pays || []).forEach(p => add(p.pay, -p.amount, p.date, '💳 سداد ' + (d.title || 'دين'))));
     (s.goals || []).forEach(g => (g.contribs || []).forEach(p => add(p.pay, -p.amount, p.date, '🎯 تحويش ' + (g.name || ''))));
     (s.adjust || []).forEach(a => add(a.acc, a.amount, a.date, '⚖️ تسوية ' + (a.note || 'مطابقة الرصيد'), { adj: a.id }));
@@ -104,7 +108,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
       const b = walletBalance(n);
       return `<div class="item" data-act="accLog" data-id="${esc(n)}" role="button" tabindex="0" style="cursor:pointer"><span>${accLabel(n)}</span><b style="color:${b < 0 ? 'var(--bad)' : 'inherit'}">${accMoney(b)} ‹</b></div>`;
     }).join('');
-    const last = (S.transfers || []).slice(-5).reverse().map(t => `<div class="item"><span class="mut">${esc(t.date)} • من ${esc(t.from)} إلى ${esc(t.to)}</span><span class="row"><b>${fmt2(t.amount)}</b><button class="btn bad sm" data-act="wTrDel" data-id="${t.id}" aria-label="حذف التحويل">✕</button></span></div>`).join('');
+    const last = (S.transfers || []).slice(-5).reverse().map(t => `<div class="item"><span class="mut">${esc(t.date)} • من ${esc(t.from)} إلى ${esc(t.to)}</span><span class="row"><b>${fmt2(t.amount)}</b><button class="btn sec sm" data-act="trEdit" data-id="${t.id}" aria-label="تعديل التحويل">✎</button><button class="btn bad sm" data-act="wTrDel" data-id="${t.id}" aria-label="حذف التحويل">✕</button></span></div>`).join('');
     return `<div class="card"><h3>👛 المحافظ والأرصدة</h3>
       <div class="item"><b>إجمالي فلوسي</b><b>${accMoney(accTotal())}</b></div>${accExtra.summary()}
       ${rows}
@@ -136,7 +140,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
     accLog(d) {
       const n = d.id, names = accNames();
       const since = sinceOf(S, n), list = moves(S).filter(m => m.acc === n && (!since || m.date >= since)).sort((a, b) => b.date.localeCompare(a.date));
-      const rows = list.slice(0, 60).map(m => `<div class="item"><span><span class="mut">${esc(m.date)}</span> ${esc(m.label)}${m.ref && m.ref.inc ? `<select data-incacc="${esc(m.ref.inc)}" data-from="${esc(n)}" aria-label="الحساب اللي دخل عليه" style="display:block;width:auto;padding:4px 8px;margin-top:4px;font-size:13px">${names.map(x => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</span><span class="row"><b style="color:var(--${m.amt < 0 ? 'bad' : 'ok'});white-space:nowrap">${m.amt < 0 ? '−' : '+'}${fmt2(Math.abs(m.amt))}</b>${m.ref && m.ref.adj ? `<button type="button" class="btn bad sm" data-act="adjDel" data-id="${esc(m.ref.adj)}" data-acc="${esc(n)}" aria-label="إلغاء التسوية">✕</button>` : ''}</span></div>`).join('');
+      const rows = list.slice(0, 60).map(m => `<div class="item"><span><span class="mut">${esc(m.date)}</span> ${esc(m.label)}${m.ref && m.ref.inc ? `<select data-incacc="${esc(m.ref.inc)}" data-from="${esc(n)}" aria-label="الحساب اللي دخل عليه" style="display:block;width:auto;padding:4px 8px;margin-top:4px;font-size:13px">${names.map(x => `<option ${x === n ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>` : ''}</span><span class="row"><b style="color:var(--${m.amt < 0 ? 'bad' : 'ok'});white-space:nowrap">${m.amt < 0 ? '−' : '+'}${fmt2(Math.abs(m.amt))}</b>${m.ref && (m.ref.inc || m.ref.tr) ? `<button type="button" class="btn sec sm" data-act="${m.ref.inc ? 'incEdit' : 'trEdit'}" data-id="${esc(m.ref.inc || m.ref.tr)}" aria-label="تعديل">✎</button>` : ''}${m.ref && m.ref.adj ? `<button type="button" class="btn bad sm" data-act="adjDel" data-id="${esc(m.ref.adj)}" data-acc="${esc(n)}" aria-label="إلغاء التسوية">✕</button>` : ''}</span></div>`).join('');
       const removable = !ACC_MAIN.includes(n) && !list.length && !walletBalance(n);
       const f = $('#dform');
       f.innerHTML = `<h2 style="margin-top:0">${esc(n)}</h2><div class="item"><b>الرصيد دلوقتي</b><b>${accMoney(walletBalance(n))}</b></div>
@@ -165,7 +169,7 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
       $('#rcAlt').onclick = () => {
         const date = todayStr();
         if (diff < 0) { const oc = S.cats.find(k => /اخر/.test(normAr(k.name))) || S.cats[S.cats.length - 1]; S.expenses.push({ id: uid(), amount: -diff, cat: oc.id, date, note: 'فرق مطابقة الرصيد', pay: n }); }
-        else S.income.push({ id: uid(), month: date.slice(0, 7), date, label: 'فرق مطابقة الرصيد', amount: diff, wallet: n });
+        else S.income.push({ id: uid(), month: mOf(date), date, label: 'فرق مطابقة الرصيد', amount: diff, wallet: n });
         $('#dlg').close(); done('✅ اتسجل الفرق على ' + n);
       };
       $('#dcancel').onclick = () => $('#dlg').close();
@@ -179,42 +183,6 @@ const ACC_MAIN = [ACC_CASH, ACC_BANK, ACC_WALLET];
       S.pays = payList().filter(x => x !== n);
       if (UI.lastPay === n) { delete UI.lastPay; saveUI(); }
       done('اتمسح حساب ' + n);
-    },
-    wAdd() {
-      openForm('حساب أو محفظة جديدة', [{ k: 'name', l: 'الاسم (مثال: بنك مصر، اتصالات كاش)' }, { k: 'bal', l: 'الرصيد الحالي', t: 'text', ph: '0', req: false }], o => {
-        const n = canon(o.name); if (!n) return;
-        if (accNames().includes(n)) { toast('الحساب ده موجود بالفعل'); return; }
-        const v = num(String(o.bal || '0'));
-        S.pays = payList().concat(n); setBal(n, isFinite(v) ? v : 0); done('✅ اتضاف ' + n);
-      });
-      decimal();
-    },
-    wTransfer() {
-      const opts = accNames().map(n => [n, n + ' (' + fmt2(walletBalance(n)) + ')']);
-      openForm('تحويل بين حساباتي', [
-        { k: 'from', l: 'من', t: 'select', opts, v: ACC_BANK },
-        { k: 'to', l: 'إلى', t: 'select', opts, v: ACC_CASH },
-        { k: 'amount', l: 'المبلغ', t: 'number' },
-        { k: 'date', l: 'التاريخ', t: 'date', v: todayStr() }
-      ], o => {
-        if (o.from === o.to) { toast('اختار حسابين مختلفين'); return; }
-        if (!(o.amount > 0)) { toast('اكتب مبلغ صحيح'); return; }
-        if (!Array.isArray(S.transfers)) S.transfers = [];
-        S.transfers.push({ id: uid(), date: o.date || todayStr(), from: o.from, to: o.to, amount: o.amount });
-        done((walletBalance(o.from) < 0 ? '⚠️ رصيد ' + o.from + ' بقى بالسالب • ' : '🔁 ') + 'اتحوّل ' + fmt2(o.amount) + ' من ' + o.from + ' إلى ' + o.to);
-      });
-    },
-    wTrDel(d) { askC('حذف التحويل ده؟ الفلوس هترجع للحساب اللي اتحولت منه.', () => { S.transfers = (S.transfers || []).filter(t => t.id !== d.id); done(); }, 'حذف'); },
-    // الدخل بيروح Instapay تلقائياً، وتقدر تغيّره
-    addIncome() {
-      openForm('إضافة دخل', [
-        { k: 'label', l: 'النوع', v: S.income.some(x => x.month === M) ? 'دخل إضافي' : 'المرتب' },
-        { k: 'amount', l: 'المبلغ', t: 'number' },
-        { k: 'wallet', l: 'يتضاف على أنهي حساب؟', t: 'select', opts: accNames().map(n => [n, n]), v: ACC_BANK }
-      ], o => {
-        S.income.push({ id: uid(), month: M, date: M === CURM ? todayStr() : M + '-01', label: o.label || 'دخل', amount: o.amount, wallet: o.wallet || ACC_BANK });
-        done('💰 اتضاف ' + fmt2(o.amount) + ' على ' + (o.wallet || ACC_BANK));
-      });
     },
     // اختيار حساب الدفع في شاشة الإضافة
     adAcc(d) {

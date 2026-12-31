@@ -1,0 +1,23 @@
+// تطبيق أندرويد: نفس الصفحة مع جسر وهمي بدل MasrofiNative (الكود الـ Java نفسه محتاج موبايل)
+const {launch,prep}=require('./common');const fs=require('fs');
+(async()=>{let bad=0;const eq=(n,g,w)=>{const ok=JSON.stringify(g)===JSON.stringify(w);if(!ok)bad++;console.log((ok?'ok  ':'BAD ')+n+' '+JSON.stringify(g)+(ok?'':' ≠ '+JSON.stringify(w)))};
+const {ctx,p,logs}=await launch({dir:fs.mkdtempSync('/tmp/mz-nat-'),noSW:true});
+await ctx.addInitScript(()=>{const L=window.__calls=[],ok=(cb,v)=>setTimeout(()=>MZN.done(cb,v),20);let st='default';
+  window.MasrofiNative={queue:j=>L.push(['queue',JSON.parse(j)]),notifState:()=>st,notifAsk:cb=>{st='granted';ok(cb,st)},notifTest:()=>L.push(['test']),save:(n,b,cb)=>{L.push(['save',n,b]);ok(cb,'ok')},share:(n,b,cb)=>{L.push(['share',n,b]);ok(cb,'ok')},print:t=>L.push(['print',t]),open:u=>L.push(['open',u]),bioReady:()=>true,bio:cb=>ok(cb,window.__bio||'ok')}});
+await p.route('https://yfshr54-collab.github.io/**',r=>r.fulfill({status:200,headers:{'access-control-allow-origin':'*'},body:"const VERSION = 'v9.9.9';const NOTES = 'x';"}));
+await p.goto('http://127.0.0.1:8080/Masrofi/');await prep(p);await p.evaluate(()=>localStorage.setItem('masrofi_show_on_open','1'));await p.reload();await prep(p);
+const calls=k=>p.evaluate(k=>__calls.filter(c=>c[0]===k),k);
+eq('مفيش Service Worker ولا دعوة تثبيت',await p.evaluate(()=>['serviceWorker' in navigator,isStandalone()]),[false,true]);
+await p.evaluate(()=>{S.profile={name:'ت',photo:''};S.accSet=true;S.fixed.push({id:'ff',name:'إيجار',amount:3000,cat:'c0',day:20,start:CURM,end:''});save();render()});
+await p.evaluate(()=>A.notifOn());await p.waitForTimeout(300);
+eq('القايمة راحت لأندرويد بالمواعيد ومن غير مبالغ',await p.evaluate(()=>{const q=__calls.filter(c=>c[0]==='queue').at(-1)[1],x=q.find(y=>y.id.startsWith('fx:ff'));return[new Date(x.at).getDate(),new Date(x.at).getHours(),q.some(y=>/3000/.test(y.title+y.body))]}),[20,10,false]);
+await p.evaluate(()=>A.notifTest());eq('إشعار تجربة',(await calls('test')).length,1);
+await p.evaluate(()=>dl('نسخة.json','{"a":"مية"}','application/json'));await p.waitForTimeout(300);
+eq('الحفظ بيبعت الملف كامل',(await calls('save')).map(c=>[c[1],Buffer.from(c[2],'base64').toString()]),[['نسخة.json','{"a":"مية"}']]);
+await p.evaluate(()=>A.export());await p.waitForTimeout(300);eq('النسخة الاحتياطية بتتقري',await p.evaluate(()=>{const b=__calls.filter(c=>c[0]==='save').at(-1)[2];return!!JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b),c=>c.charCodeAt(0)))).expenses}),true);
+await p.evaluate(()=>navigator.share({files:[new File(['hi'],'a.txt')]}));eq('المشاركة',(await calls('share')).map(c=>[c[1],atob(c[2])]),[['a.txt','hi']]);
+await p.evaluate(()=>A.monthReport());await p.waitForTimeout(300);eq('الطباعة',(await calls('print')).length,1);await p.evaluate(()=>dispatchEvent(new Event('afterprint')));
+await p.evaluate(()=>{localStorage.removeItem('masrofi_updbadge');tab='more';render();A.updCheck()});await p.waitForSelector('#updYes');await p.click('#updYes');eq('التحديث بيفتح صفحة الـ APK',(await calls('open')).map(c=>c[1]),['https://github.com/yfshr54-collab/Masrofi/releases/latest']);
+eq('البصمة: نجاح وإلغاء',await p.evaluate(async()=>{const a=await MZN.bio();__bio='cancel';let e='';try{await MZN.bio()}catch(x){e=x.name}return[a,e]}),[true,'NotAllowedError']);
+eq('مفيش أخطاء',logs.filter(l=>/pageerror/.test(l)),[]);
+await ctx.close();process.exit(bad?1:0)})().catch(e=>{console.error('CRASH',e);process.exit(1)});

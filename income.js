@@ -3,11 +3,10 @@
  * كل دخل اتسجل تلقائي عليه rid. «تراجع» بيشيل الدخل ومش بيرجع يتسجل في نفس الشهر.
  */
 (() => {
-  const dimOf = m => new Date(+m.slice(0, 4), +m.slice(5), 0).getDate();
-  const dayIn = (m, d) => m + '-' + pad(Math.min(+d || 1, dimOf(m)));
+  const dayIn = (m, d) => mDay(m, d);
   const list = () => (Array.isArray(S.recInc) ? S.recInc : (S.recInc = []));
   const active = (r, m) => (!r.start || r.start <= m) && (!r.end || r.end >= m);
-  const posted = (r, m) => S.income.some(x => x.rid === r.id && x.month === m);
+  const posted = (r, m) => S.income.some(x => x.rid === r.id && incM(x) === m);
 
   // رسالة «تراجع» عامة (بتستنى لو فيه رسالة تانية ظاهرة)
   window.undoLater = function undoLater(msg, fn, n) {
@@ -22,7 +21,7 @@
 
   window.recIncRun = function () {
     if (LOCKED || LOADING || !Array.isArray(S.recInc) || !S.recInc.length) return [];
-    const today = todayStr(), cur = today.slice(0, 7), out = []; let changed = false;
+    const today = todayStr(), cur = CURM, out = []; let changed = false;
     S.recInc.forEach(r => {
       let m = r.autoFrom || cur; if (r.start && m < r.start) m = r.start;
       if (mdiff(m, cur) > 12) m = addM(cur, -12);
@@ -49,13 +48,13 @@
     return out;
   };
   // أول شهر هيتسجل فيه تلقائي: الشهر ده لو ميعاده لسه ما جاش ومتسجلش، وإلا الشهر الجاي
-  const fromFor = r => { const today = todayStr(), cur = today.slice(0, 7); return dayIn(cur, r.day) >= today && !posted(r, cur) ? cur : addM(cur, 1); };
+  const fromFor = r => { const today = todayStr(), cur = CURM; return dayIn(cur, r.day) >= today && !posted(r, cur) ? cur : addM(cur, 1); };
 
   // للتقويم: الدخل الثابت المتوقع في الفترة
   window.recIncExpected = (from, to) => {
     const out = [];
     list().forEach(r => {
-      for (let m = from.slice(0, 7); m <= to.slice(0, 7); m = addM(m, 1)) {
+      for (let m = mOf(from); m <= mOf(to); m = addM(m, 1)) {
         if (!active(r, m) || (r.autoFrom && m < r.autoFrom)) continue;
         const date = dayIn(m, r.day);
         if (date < from || date > to || posted(r, m) || (r.autoDone || []).includes(m)) continue;
@@ -69,13 +68,13 @@
   A.addIncome = () => {
     const d0 = M === CURM ? +todayStr().slice(8) : 1;
     openForm('إضافة دخل', [
-      { k: 'label', l: 'النوع', v: S.income.some(x => x.month === M) ? 'دخل إضافي' : 'المرتب' },
+      { k: 'label', l: 'النوع', v: S.income.some(x => incM(x) === M) ? 'دخل إضافي' : 'المرتب' },
       { k: 'amount', l: 'المبلغ', t: 'number' },
       { k: 'wallet', l: 'يتضاف على أنهي حساب؟', t: 'select', opts: accNames().map(n => [n, n]), v: accNames().includes(ACC_BANK) ? ACC_BANK : accDefault() },
       { k: 'rec', l: 'بيتكرر؟', t: 'select', opts: [['', 'مرة واحدة'], ['1', '🔁 كل شهر — يتسجل لوحده في ميعاده']], v: '' },
       { k: 'day', l: 'يوم نزوله في الشهر (للمتكرر)', t: 'number', v: d0, req: false }
     ], o => {
-      const date = M === CURM ? todayStr() : M + '-01', wallet = o.wallet || accDefault();
+      const date = M === CURM ? todayStr() : mFirst(M), wallet = o.wallet || accDefault();
       const x = { id: uid(), month: M, date, label: o.label || 'دخل', amount: o.amount, wallet };
       if (o.rec === '1') {
         const r = { id: uid(), label: x.label, amount: o.amount, wallet, day: Math.min(28, Math.max(1, Math.round(o.day) || d0)), start: M, end: '', autoFrom: addM(M, 1), autoDone: [M] };

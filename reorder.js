@@ -6,6 +6,8 @@
   const HOLD = 450, SLOP = 9;
   const app = () => document.getElementById('app');
   const items = () => { const a = app(); return a ? [...a.querySelectorAll(SEL)] : []; };
+  // كروت شاشة الإضافة: التاريخ والحساب، والإدخال، والإضافة السريعة
+  const adItems = () => [...document.querySelectorAll('#addscr .adin > .card[id]')];
   let EDIT = null;
 
   /* ---------- المفاتيح: ثابتة حتى لو اسم الشهر أو الأرقام اتغيروا ---------- */
@@ -74,7 +76,7 @@
 
   function begin(p) {
     const el = p.el, r = el.getBoundingClientRect();
-    drag = { el, sibs: p.sibs, done: p.done, y: p.y, last: p.y, ty: 0, top0: r.top, raf: 0, dlg: !!el.closest('dialog') };
+    drag = { el, sibs: p.sibs, done: p.done, y: p.y, last: p.y, ty: 0, top0: r.top, raf: 0, dlg: !!el.closest('dialog'), box: el.closest('#addscr') || window };
     el.classList.add('rdrag'); document.body.classList.add('rdon');
     try { getSelection().removeAllRanges(); } catch (e) {}
     try { navigator.vibrate && navigator.vibrate(18); } catch (e) {}
@@ -82,7 +84,7 @@
   }
   function tick() {
     const d = drag; if (!d) return;
-    if (!d.dlg) { if (d.last < 90) scrollBy(0, -12); else if (d.last > innerHeight - 110) scrollBy(0, 12); }
+    if (!d.dlg) { if (d.last < 90) d.box.scrollBy(0, -12); else if (d.last > innerHeight - 110) d.box.scrollBy(0, 12); }
     place(d); d.raf = requestAnimationFrame(tick);
   }
   function place(d) {
@@ -120,6 +122,11 @@
     cat: { sel: '.item', ok: r => r.querySelector('[data-act="editCat"]') && r.closest('.acc-b'), done(rows) {
       const ids = rows.map(r => r.querySelector('[data-id]').dataset.id);
       S.cats = ids.map(id => S.cats.find(k => k.id === id)).filter(Boolean).concat(S.cats.filter(k => !ids.includes(k.id))); save(); toast('✅ اتحفظ ترتيب الأنواع'); render(); } },
+    // مصاريف اليوم الواحد (تاب «اليومي»)
+    exp: { sel: '.item', ok: r => tab === 'day' && r.querySelector('[data-act="editExpense"]') && r.closest('[data-fold="log"]'), done(rows) {
+      const ids = rows.map(r => r.querySelector('[data-act="editExpense"]').dataset.id).reverse(), at = []; // المعروض الأحدث فوق
+      const byId = new Map(S.expenses.map(e => [e.id, e])); S.expenses.forEach((e, i) => { if (ids.includes(e.id)) at.push(i); });
+      at.forEach((i, n) => { S.expenses[i] = byId.get(ids[n]); }); save(); toast('✅ اتحفظ ترتيب المصاريف'); } },
     quick: { sel: '.item', ok: r => r.querySelector('[data-act="delQuick"]'), done(rows) {
       const idx = rows.map(r => +r.querySelector('[data-id]').dataset.id);
       S.quick = idx.map(i => S.quick[i]).filter(Boolean); save(); toast('✅ اتحفظ ترتيب الأزرار'); A.manageQuick(); if (AD) adQuickPaint(); } }
@@ -136,8 +143,15 @@
     }
     return null;
   }
+  window.adOrder = () => { // app.js بينادي دي بعد كل رسم لشاشة الإضافة
+    const els = adItems(), saved = lay().order.addscr; if (!Array.isArray(saved) || els.length < 2) return;
+    const pos = e => { const i = saved.indexOf(e.id); return i < 0 ? 99 : i; }, par = els[0].parentNode;
+    els.slice().sort((a, b) => pos(a) - pos(b)).forEach(e => par.appendChild(e));
+  };
   const cardOf = t => {
     if (!t.closest || t.closest('input,select,textarea')) return null;
+    const ac = t.closest('#addscr .adin > .card[id]');
+    if (ac) return adItems().length < 2 || AD.review ? null : { el: ac, sibs: adItems, done() { lay().order.addscr = adItems().map(e => e.id); save(); toast('✅ اتحفظ الترتيب'); } };
     const c = t.closest('#app > *'); if (!c || !c.matches(CARD) || items().length < 2) return null;
     return { el: c, sibs: items, done: saveOrder };
   };
@@ -148,7 +162,7 @@
     if (typeof LOCKED !== 'undefined' && LOCKED) return;
     const t = e.target, q = pt(e), y = q.clientY, x = q.clientX;
     if (t.closest && t.closest('.rg')) { const c = cardOf(t); if (c) { cancel(); begin(Object.assign(c, { y })); } return; }
-    if (EDIT || document.getElementById('addscr') && !dialogOpen()) return;
+    if (EDIT) return;
     const p = rowOf(t) || (dialogOpen() ? null : cardOf(t));
     if (!p) return;
     p.y = y; pend = { p, x, y };
@@ -163,7 +177,7 @@
   document.addEventListener('touchmove', move, { passive: false });
   document.addEventListener('touchend', up); document.addEventListener('touchcancel', up);
   document.addEventListener('mousedown', down); document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
-  document.addEventListener('contextmenu', e => { if ((pend || drag || Date.now() < swallow || EDIT) && e.target.closest && e.target.closest('#app,dialog')) e.preventDefault(); });
+  document.addEventListener('contextmenu', e => { if ((pend || drag || Date.now() < swallow || EDIT) && e.target.closest && e.target.closest('#app,dialog,#addscr')) e.preventDefault(); });
   document.addEventListener('click', e => {
     const t = e.target;
     if (Date.now() < swallow || (EDIT && t.closest && t.closest('#app') && !t.closest('.rh,.rbar'))) { e.stopPropagation(); e.preventDefault(); }
@@ -201,7 +215,7 @@
   };
 
   const st = document.createElement('style');
-  st.textContent = '#app>*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#app input,#app textarea{-webkit-user-select:text;user-select:text}.rdrag{position:relative;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:.97;outline:2px solid var(--pri)}body.rdon{touch-action:none;overscroll-behavior:none}' +
+  st.textContent = '#app>*,.addscr .card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#app input,#app textarea,#app .ntx,.addscr input,.addscr textarea,.addscr pre{-webkit-user-select:text;user-select:text}.rdrag{position:relative;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.28);opacity:.97;outline:2px solid var(--pri)}body.rdon{touch-action:none;overscroll-behavior:none}' +
     '.rbar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 16px}.rbar.edit{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:25;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}' +
     '.redit #app>.card,.redit #app>.call,.redit #app>details,.redit #app>section{outline:2px dashed var(--bd)}.rh{display:flex;align-items:center;gap:8px;margin:-4px -4px 10px;padding:4px 6px 4px 10px;background:rgba(15,118,110,.1);border-radius:10px;font-size:14px}.rg{flex:1;touch-action:none;cursor:grab;padding:10px 6px;font-weight:bold;color:var(--pri)}.rhid{opacity:.5}';
   document.head.appendChild(st);
